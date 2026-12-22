@@ -1,0 +1,332 @@
+<!DOCTYPE html><html lang="fr" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Paramètres &gt; Notifications — Sentinel Ubuntu</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="d7840438b8f77ef7===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#4C9AFF',
+        'on-accent': '#061325',
+        'success': '#3FB950',
+        'on-success': '#07140A',
+        'warning': '#D29922',
+        'on-warning': '#161002',
+        'danger': '#F85149',
+        'on-danger': '#1A0403',
+        'light-background': '#F6F8FA',
+        'light-on-background': '#0F172A',
+        'light-surface': '#F6F8FA',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F9',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#E8EEF5',
+        'light-surface-container-highest': '#DCE4EE',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-variant': '#475569',
+        'light-primary': '#005EB2',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DCEBFF',
+        'light-on-primary-container': '#003060',
+        'light-secondary': '#475569',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E2E8F0',
+        'light-on-secondary-container': '#1E293B',
+        'light-error': '#C92A2A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFE3E3',
+        'light-on-error-container': '#7F1D1D',
+        'light-success-container': '#DCFCE7',
+        'light-on-success-container': '#14532D',
+        'light-warning-container': '#FEF3C7',
+        'light-on-warning-container': '#78350F',
+        'light-outline': '#CBD5E1',
+        'light-outline-variant': '#E2E8F0',
+        'dark-background': '#0B0F14',
+        'dark-on-background': '#E6EDF3',
+        'dark-surface': '#0B0F14',
+        'dark-surface-container-lowest': '#070A0E',
+        'dark-surface-container-low': '#0F141B',
+        'dark-surface-container': '#131A22',
+        'dark-surface-container-high': '#1A232E',
+        'dark-surface-container-highest': '#212C3A',
+        'dark-on-surface': '#E6EDF3',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-primary': '#4C9AFF',
+        'dark-on-primary': '#061325',
+        'dark-primary-container': '#163254',
+        'dark-on-primary-container': '#CFE3FF',
+        'dark-secondary': '#94A3B8',
+        'dark-on-secondary': '#0B0F14',
+        'dark-secondary-container': '#1C2531',
+        'dark-on-secondary-container': '#CBD5E1',
+        'dark-error': '#F85149',
+        'dark-on-error': '#1A0403',
+        'dark-error-container': '#3B1517',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-success-container': '#102A18',
+        'dark-on-success-container': '#8CE99A',
+        'dark-warning-container': '#33250A',
+        'dark-on-warning-container': '#F5D076',
+        'dark-outline': '#243040',
+        'dark-outline-variant': '#1B2430',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+        'page-margin-mobile': '16px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '180ms',
+        'surface-exit': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased">
+  <div class="min-h-screen flex bg-light-background dark:bg-dark-background">
+
+    <aside class="hidden lg:flex w-60 shrink-0 min-h-screen flex-col justify-between bg-light-surface-container dark:bg-dark-surface-container border-r border-light-outline dark:border-dark-outline">
+      <div>
+        <div class="h-14 px-gutter-md flex items-center gap-gutter-sm border-b border-light-outline dark:border-dark-outline">
+          <div class="w-8 h-8 rounded bg-light-primary-container dark:bg-dark-primary-container border border-accent/40 flex items-center justify-center text-accent shrink-0"><i data-lucide="server" class="w-4 h-4"></i></div>
+          <div class="flex flex-col min-w-0"><span class="font-title text-title-sm">Sentinel</span><span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Ubuntu 24.04 LTS</span></div>
+        </div>
+        <nav aria-label="Navigation principale" class="p-gutter-sm flex flex-col gap-gutter-md overflow-y-auto">
+          <div class="flex flex-col gap-gutter-xs"><a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="activity" class="w-4 h-4"></i><span>Vue d&#39;ensemble</span></span></a></div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Infrastructure</span>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="boxes" class="w-4 h-4"></i><span>Docker</span></span><span class="font-mono text-mono-sm tabular-nums">14</span></a>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="cpu" class="w-4 h-4"></i><span>Services</span></span><span class="font-mono text-mono-sm tabular-nums">4</span></a>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="hard-drive" class="w-4 h-4"></i><span>Disques</span></span></a>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="globe" class="w-4 h-4"></i><span>Sites</span></span></a>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Opérations</span>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="wrench" class="w-4 h-4"></i><span>Maintenance</span></span></a>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="archive" class="w-4 h-4"></i><span>Sauvegardes</span></span></a>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="download-cloud" class="w-4 h-4"></i><span>Mises à jour</span></span><span class="font-mono text-mono-sm tabular-nums text-warning">3</span></a>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="calendar-clock" class="w-4 h-4"></i><span>Tâches</span></span></a>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="folder" class="w-4 h-4"></i><span>Fichiers</span></span></a>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="terminal" class="w-4 h-4"></i><span>Commandes</span></span></a>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Sécurité</span>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="shield-alert" class="w-4 h-4"></i><span>Sécurité</span></span></a>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="bell" class="w-4 h-4"></i><span>Alertes</span></span><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-gutter-xs rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-mono tabular-nums text-label-sm">2</span></a>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="scroll-text" class="w-4 h-4"></i><span>Audit</span></span></a>
+          </div>
+          <div class="flex flex-col gap-gutter-xs pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <a href="#" aria-current="page" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-md"><span class="flex items-center gap-gutter-sm"><i data-lucide="settings" class="w-4 h-4 text-accent"></i><span>Paramètres</span></span></a>
+          </div>
+        </nav>
+      </div>
+      <div class="p-gutter-md border-t border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+        <div class="flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-success shrink-0"></i><span class="font-label text-label-sm">Tailscale chiffré · 2FA actif</span></div>
+        <span class="font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">100.84.12.5</span>
+      </div>
+    </aside>
+
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="min-h-[56px] px-page-margin py-gutter-xs bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline flex flex-wrap items-center justify-between gap-gutter-sm">
+        <div class="flex flex-wrap items-center gap-gutter-md">
+          <span class="font-mono text-mono-md">ubuntu-home-srv01</span>
+          <span role="status" class="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container border border-warning/40"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i><span class="font-label text-label-sm">Attention · 2 alertes</span></span>
+          <div class="hidden sm:flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant pl-gutter-sm border-l border-light-outline dark:border-dark-outline"><i data-lucide="clock" class="w-3.5 h-3.5"></i><span class="font-body text-body-sm">Uptime :</span><span class="font-mono text-mono-sm tabular-nums">42 j 11 h 18 min</span></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <div class="flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"><span class="inline-block w-2 h-2 rounded-full bg-success"></span><span class="font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">Données : il y a 4 s</span></div>
+          <button type="button" id="theme-toggle" aria-label="Basculer le thème" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline"><i data-lucide="sun" class="w-4 h-4"></i></button>
+          <button type="button" class="inline-flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline"><i data-lucide="user-check" class="w-4 h-4 text-accent"></i><span class="font-label text-label-md">admin</span><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-page-margin flex flex-col gap-section max-w-[1200px] w-full">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <div>
+            <h1 class="font-headline text-headline-lg">Paramètres &gt; Notifications</h1>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Canaux d&#39;alerte (Telegram, Discord, e-mail), seuils de déclenchement et périodes de silence.</p>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <button type="button" id="test-notif-btn" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-label text-label-lg hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+              <i data-lucide="send" class="w-4 h-4 text-accent"></i>
+              <span>Tester l&#39;envoi</span>
+            </button>
+            <button type="button" id="save-notif-btn" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span>Enregistrer</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="notif-feedback" hidden role="status" class="flex items-center justify-between gap-gutter-md p-gutter-md rounded bg-light-success-container dark:bg-dark-success-container border border-success/40 text-light-on-success-container dark:text-dark-on-success-container">
+          <div class="flex items-center gap-gutter-sm"><i data-lucide="check-circle-2" class="w-4 h-4 text-success shrink-0"></i><span id="notif-feedback-text" class="font-body text-body-md">Notification de test envoyée sur Telegram.</span></div>
+          <button type="button" id="close-feedback" aria-label="Fermer" class="p-gutter-xs rounded"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+
+        <!-- Canaux -->
+        <section aria-label="Canaux de notification" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+          <article class="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-title text-title-sm">Telegram</span>
+              <span class="inline-flex items-center gap-gutter-xs text-success font-label text-label-sm"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i><span>Actif</span></span>
+            </div>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Chat ID</span>
+              <input type="text" value="519082314" class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline font-mono text-mono-sm">
+            </label>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Dernier envoi : aujourd&#39;hui 03:15</span>
+          </article>
+
+          <article class="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-dashed border-light-outline dark:border-dark-outline flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-title text-title-sm">Discord</span>
+              <span class="inline-flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm"><i data-lucide="minus-circle" class="w-3.5 h-3.5"></i><span>Non configuré</span></span>
+            </div>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">URL Webhook</span>
+              <input type="url" placeholder="https://discord.com/api/webhooks/..." class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline font-mono text-mono-sm">
+            </label>
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Aucun webhook enregistré.</span>
+          </article>
+
+          <article class="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-title text-title-sm">E-mail (SMTP)</span>
+              <span class="inline-flex items-center gap-gutter-xs text-warning font-label text-label-sm"><i data-lucide="help-circle" class="w-3.5 h-3.5"></i><span>Donnée indisponible</span></span>
+            </div>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Destinataire</span>
+              <input type="email" value="admin@home.arpa" class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline font-mono text-mono-sm">
+            </label>
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Statut file Postfix indisponible.</span>
+          </article>
+        </section>
+
+        <!-- Seuils et périodes de silence -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
+          <section class="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-md">
+            <h2 class="font-title text-title-sm">Seuils d&#39;alerte</h2>
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <span class="font-body text-body-md">Occupation partition disque</span>
+                <div class="flex items-center gap-gutter-xs font-mono text-mono-sm">
+                  <input type="number" value="85" class="w-20 px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-right">
+                  <span>%</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="font-body text-body-md">Utilisation mémoire RAM</span>
+                <div class="flex items-center gap-gutter-xs font-mono text-mono-sm">
+                  <input type="number" value="90" class="w-20 px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-right">
+                  <span>%</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="font-body text-body-md">Ancienneté test restauration</span>
+                <div class="flex items-center gap-gutter-xs font-mono text-mono-sm">
+                  <input type="number" value="30" class="w-20 px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-right">
+                  <span>jours</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-md">
+            <h2 class="font-title text-title-sm">Périodes de silence</h2>
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <span class="font-body text-body-md">Plage nocturne (alertes non critiques)</span>
+                <div class="flex items-center gap-gutter-xs font-mono text-mono-sm">
+                  <input type="time" value="23:00" class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline">
+                  <span>à</span>
+                  <input type="time" value="07:00" class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline">
+                </div>
+              </div>
+              <label class="flex items-center gap-gutter-sm pt-gutter-xs">
+                <input type="checkbox" checked class="rounded border-light-outline dark:border-dark-outline text-accent">
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Toujours notifier immédiatement pour les pannes critiques (service arrêté, SSH, disque &gt; 95 %).</span>
+              </label>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      document.getElementById('theme-toggle')?.addEventListener('click', () => document.documentElement.classList.toggle('dark'));
+      const feedback = document.getElementById('notif-feedback');
+      const feedbackText = document.getElementById('notif-feedback-text');
+      document.getElementById('test-notif-btn')?.addEventListener('click', () => {
+        if (feedbackText) feedbackText.textContent = 'Notification de test envoyée sur Telegram (Chat ID 519082314).';
+        if (feedback) feedback.hidden = false;
+      });
+      document.getElementById('save-notif-btn')?.addEventListener('click', () => {
+        if (feedbackText) feedbackText.textContent = 'Paramètres de notification enregistrés et journalisés.';
+        if (feedback) feedback.hidden = false;
+      });
+      document.getElementById('close-feedback')?.addEventListener('click', () => { if (feedback) feedback.hidden = true; });
+    });
+  </script>
+
+
+</body></html>

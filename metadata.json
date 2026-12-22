@@ -1,0 +1,6 @@
+{
+  "name": "Sentinel Ubuntu",
+  "description": "Tableau de bord d'administration et de supervision pour serveur domestique Ubuntu 24.04 LTS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
