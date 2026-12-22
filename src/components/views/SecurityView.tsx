@@ -6,10 +6,10 @@ export function SecurityView() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
             Sécurité
           </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Échecs SSH, IP bannies par Fail2ban et ports ouverts à l&apos;écoute. Consultation seule.
           </p>
         </div>
@@ -19,8 +19,8 @@ export function SecurityView() {
         </span>
       </div>
 
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
-        <article className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+      <section className="grid grid-cols-2 lg:grid-cols-3 gap-gutter-sm lg:gap-gutter-md">
+        <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
           <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Échecs SSH (24 h)
           </span>
@@ -29,7 +29,7 @@ export function SecurityView() {
             Clé publique uniquement
           </span>
         </article>
-        <article className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+        <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
           <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             IP bannies (Fail2ban)
           </span>
@@ -40,7 +40,7 @@ export function SecurityView() {
             Prison : sshd
           </span>
         </article>
-        <article className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+        <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
           <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Ports ouverts
           </span>
@@ -54,7 +54,21 @@ export function SecurityView() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
         <section className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-md">
           <h2 className="font-title text-title-sm">IP bannies par Fail2ban</h2>
-          <div className="overflow-x-auto">
+          {/* Liste mobile (390 px) */}
+          <div className="md:hidden flex flex-col gap-gutter-xs font-mono text-mono-sm">
+            {BANNED_IPS.map((row) => (
+              <div
+                key={row.ip}
+                className="flex justify-between gap-gutter-sm pb-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant last:border-0 last:pb-0"
+              >
+                <span className="tabular-nums">{row.ip}</span>
+                <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  {row.expires}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
@@ -80,7 +94,23 @@ export function SecurityView() {
 
         <section className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-md">
           <h2 className="font-title text-title-sm">Ports ouverts (ss / ufw)</h2>
-          <div className="overflow-x-auto">
+          {/* Liste mobile (390 px) */}
+          <div className="md:hidden flex flex-col gap-gutter-xs font-mono text-mono-sm">
+            {OPEN_PORTS.map((row) => (
+              <div
+                key={row.port}
+                className="flex justify-between gap-gutter-sm pb-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant last:border-0 last:pb-0"
+              >
+                <span>
+                  {row.port} ({row.service})
+                </span>
+                <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {row.iface}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">

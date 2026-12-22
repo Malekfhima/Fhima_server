@@ -1,0 +1,29 @@
+# /etc/sudoers.d/sentinel
+# Installer : install -o root -g root -m 0440 deploy/sudoers.sentinel /etc/sudoers.d/sentinel
+# Vérifier : visudo -cf /etc/sudoers.d/sentinel
+# Une ligne exacte par script et par jeu d'arguments. Aucun joker.
+# Adapter les noms de stacks (ALLOWED_STACKS) et de dépôts (BACKUP_REPOS).
+
+# Redémarrage des services (liste blanche)
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/svc-restart.sh ssh
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/svc-restart.sh docker
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/svc-restart.sh tailscaled
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/svc-restart.sh ufw
+
+# Nettoyage Docker (sans volumes) et mise à jour de stacks
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh prune-images
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh prune-cache
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh prune-all
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh stack-update immich
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh stack-update traefik
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh stack-update nextcloud
+
+# Sauvegardes restic
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/backup-run.sh restic-nas
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/backup-run.sh b2-offsite
+
+# Nettoyage APT, journal, lecture UFW et Tailscale
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/apt-purge.sh
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/journal-vacuum.sh
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/ufw-status.sh
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/tailscale-status.sh

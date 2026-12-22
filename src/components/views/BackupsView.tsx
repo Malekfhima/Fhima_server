@@ -35,10 +35,10 @@ export function BackupsView({
     <>
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
             Sauvegardes
           </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Instantanés chiffrés Restic vers NAS local et stockage hors site. Consultation et lancement confirmé uniquement.
           </p>
         </div>
@@ -46,10 +46,11 @@ export function BackupsView({
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity duration-state-change whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-gutter-xs whitespace-nowrap px-gutter-sm sm:px-gutter-md py-gutter-xs sm:py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md lg:text-label-lg hover:opacity-90 transition-opacity duration-state-change"
           >
             <Play className="w-4 h-4" aria-hidden="true" />
-            <span>Lancer une sauvegarde</span>
+            <span className="sm:hidden">Lancer</span>
+            <span className="hidden sm:inline">Lancer une sauvegarde</span>
           </button>
         </div>
       </div>
@@ -80,8 +81,8 @@ export function BackupsView({
       </div>
 
       {/* Synthèse */}
-      <section aria-label="Résumé des sauvegardes" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
-        <article className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+      <section aria-label="Résumé des sauvegardes" className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-sm lg:gap-gutter-md">
+        <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Dernière réussite
@@ -99,7 +100,7 @@ export function BackupsView({
           </span>
         </article>
 
-        <article className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+        <article className="hidden sm:flex p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex-col gap-gutter-xs">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Volume sauvegardé
@@ -114,7 +115,7 @@ export function BackupsView({
           </span>
         </article>
 
-        <article className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+        <article className="hidden sm:flex p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex-col gap-gutter-xs">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Durée d&apos;exécution
@@ -129,7 +130,7 @@ export function BackupsView({
           </span>
         </article>
 
-        <article className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-warning/50 flex flex-col gap-gutter-xs">
+        <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-warning/50 flex flex-col gap-gutter-xs">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Dernier test restauration
@@ -161,7 +162,53 @@ export function BackupsView({
             {repos.length} cibles déclarées
           </span>
         </header>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+        {/* Liste mobile (390 px) */}
+        <div className="md:hidden flex flex-col gap-gutter-sm">
+          {repos.map((repo) => {
+            const isUnconfigured = repo.status === 'unconfigured';
+            return (
+              <div
+                key={repo.id}
+                className={`flex items-center justify-between gap-gutter-sm pb-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant last:border-0 last:pb-0 ${
+                  isUnconfigured ? 'opacity-90' : ''
+                }`}
+              >
+                <div className="flex flex-col min-w-0">
+                  <span
+                    className={`font-mono text-mono-sm truncate ${
+                      isUnconfigured
+                        ? 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                        : 'text-light-on-surface dark:text-dark-on-surface'
+                    }`}
+                  >
+                    {repo.name}
+                  </span>
+                  <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {repo.detail}
+                  </span>
+                </div>
+                {repo.status === 'active' ? (
+                  <span className="inline-flex items-center gap-gutter-xs text-success font-label text-label-sm shrink-0">
+                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{repo.statusLabel}</span>
+                  </span>
+                ) : repo.status === 'stale-test' ? (
+                  <span className="inline-flex items-center gap-gutter-xs text-warning font-label text-label-sm shrink-0">
+                    <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{repo.statusLabel}</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm shrink-0">
+                    <MinusCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{repo.statusLabel}</span>
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden md:grid grid-cols-3 gap-gutter-md">
           {repos.map((repo) => (
             <div
               key={repo.id}
@@ -221,7 +268,37 @@ export function BackupsView({
         <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
           Historique des exécutions
         </h2>
-        <div className="overflow-x-auto">
+        {/* Liste mobile (390 px) */}
+        <div className="md:hidden flex flex-col gap-gutter-sm">
+          {runs.map((run) => (
+            <div
+              key={run.id}
+              className="flex items-center justify-between gap-gutter-sm pb-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant last:border-0 last:pb-0"
+            >
+              <div className="flex flex-col min-w-0">
+                <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                  {run.target}
+                </span>
+                <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {run.date} · {run.size} · {run.duration}
+                </span>
+              </div>
+              {run.status === 'success' ? (
+                <span className="inline-flex items-center gap-gutter-xs text-success font-label text-label-sm shrink-0">
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{run.statusLabel}</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-gutter-xs text-danger font-label text-label-sm shrink-0">
+                  <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{run.statusLabel}</span>
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">

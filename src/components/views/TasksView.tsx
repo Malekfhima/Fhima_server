@@ -14,10 +14,10 @@ export function TasksView({ tasks }: TasksViewProps) {
     <>
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
             Tâches planifiées
           </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Timers systemd et tâches cron système, dernier résultat et prochaine exécution. Consultation seule.
           </p>
         </div>
@@ -55,7 +55,60 @@ export function TasksView({ tasks }: TasksViewProps) {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Liste mobile (390 px) */}
+        <div className="md:hidden flex flex-col gap-gutter-sm">
+          {visible.map((task) => {
+            const isUnconfigured = task.lastResult === 'unconfigured';
+            if (isUnconfigured) {
+              return (
+                <div
+                  key={task.id}
+                  className="p-gutter-md rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-dashed border-light-outline dark:border-dark-outline flex items-center justify-between gap-gutter-sm"
+                >
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                      {task.name}
+                    </span>
+                    <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {task.lastResultLabel}
+                    </span>
+                  </div>
+                  <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+                    Non config.
+                  </span>
+                </div>
+              );
+            }
+            return (
+              <div
+                key={task.id}
+                className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs"
+              >
+                <div className="flex items-center justify-between gap-gutter-sm">
+                  <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                    {task.name}
+                  </span>
+                  {task.lastResult === 'success' ? (
+                    <span className="inline-flex items-center gap-gutter-xs text-success font-label text-label-sm shrink-0">
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{task.lastResultLabel}</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm shrink-0">
+                      <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{task.lastResultLabel}</span>
+                    </span>
+                  )}
+                </div>
+                <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Prochaine : {task.nextRun} · {task.type}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">

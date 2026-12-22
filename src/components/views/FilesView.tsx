@@ -89,17 +89,18 @@ export function FilesView({
     <>
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
             Fichiers
           </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Explorateur strictement confiné à <span className="font-mono">/srv/uploads</span>.
             Chaque envoi et suppression est inscrit au journal d&apos;audit.
           </p>
         </div>
         <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
           <Lock className="w-3.5 h-3.5 text-success" aria-hidden="true" />
-          <span>Montage noexec · aucune exécution</span>
+          <span className="sm:hidden">noexec</span>
+          <span className="hidden sm:inline">Montage noexec · aucune exécution</span>
         </span>
       </div>
 
@@ -114,16 +115,19 @@ export function FilesView({
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          className={`p-gutter-lg rounded border border-dashed flex flex-col items-center justify-center text-center gap-gutter-md transition-colors duration-state-change ${
+          className={`p-gutter-md lg:p-gutter-lg rounded border border-dashed flex flex-col lg:items-center lg:justify-center lg:text-center items-stretch text-left gap-gutter-sm lg:gap-gutter-md transition-colors duration-state-change ${
             isDragging
               ? 'bg-light-primary-container/40 dark:bg-dark-primary-container/40 border-accent'
               : 'bg-light-surface-container dark:bg-dark-surface-container border-light-outline dark:border-dark-outline'
           }`}
         >
-          <div className="w-10 h-10 rounded bg-light-primary-container dark:bg-dark-primary-container border border-accent/40 flex items-center justify-center text-accent">
+          <span className="lg:hidden font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {currentPath}
+          </span>
+          <div className="hidden lg:flex w-10 h-10 rounded bg-light-primary-container dark:bg-dark-primary-container border border-accent/40 items-center justify-center text-accent">
             <UploadCloud className="w-5 h-5" aria-hidden="true" />
           </div>
-          <div className="flex flex-col gap-gutter-xs">
+          <div className="hidden lg:flex flex-col gap-gutter-xs">
             <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
               Glissez des fichiers ou dossiers ici
             </span>
@@ -152,22 +156,24 @@ export function FilesView({
               e.target.value = '';
             }}
           />
-          <div className="flex flex-wrap items-center justify-center gap-gutter-sm">
+          <div className="grid grid-cols-2 lg:flex lg:flex-wrap items-center justify-center gap-gutter-sm w-full">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm lg:px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 whitespace-nowrap"
             >
               <FilePlus className="w-4 h-4" aria-hidden="true" />
-              <span>Sélectionner des fichiers</span>
+              <span className="sm:hidden">Fichiers</span>
+              <span className="hidden sm:inline">Sélectionner des fichiers</span>
             </button>
             <button
               type="button"
               onClick={() => folderInputRef.current?.click()}
-              className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm lg:px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap"
             >
               <FolderPlus className="w-4 h-4" aria-hidden="true" />
-              <span>Sélectionner un dossier</span>
+              <span className="sm:hidden">Dossier</span>
+              <span className="hidden sm:inline">Sélectionner un dossier</span>
             </button>
           </div>
         </div>
@@ -346,7 +352,85 @@ export function FilesView({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Liste mobile (390 px) */}
+        <div className="md:hidden p-gutter-sm flex flex-col gap-gutter-sm">
+          {visibleFiles.length === 0 ? (
+            <div className="py-gutter-lg text-center font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Aucun fichier trouvé dans ce répertoire.
+            </div>
+          ) : (
+            visibleFiles.map((entry) => (
+              <div
+                key={entry.id}
+                className="p-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex items-center justify-between gap-gutter-sm"
+              >
+                <div className="flex items-center gap-gutter-sm min-w-0">
+                  {entry.isFolder ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCurrentPath(`${currentPath}/${entry.name.replace(/\/$/, '')}`)
+                      }
+                      className="flex items-center gap-gutter-sm min-w-0 text-left font-mono text-mono-sm text-accent"
+                    >
+                      <Folder className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="flex flex-col min-w-0">
+                        <span className="truncate">{entry.name}</span>
+                        <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          Dossier
+                        </span>
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-gutter-sm min-w-0">
+                      {entry.kind === 'archive' ? (
+                        <FileArchive
+                          className="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <FileText
+                          className="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                          {entry.name}
+                        </span>
+                        <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          {entry.sizeLabel} · {entry.permissions}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                {!entry.isFolder && (
+                  <div className="flex items-center gap-gutter-xs shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(entry)}
+                      aria-label={`Télécharger ${entry.name}`}
+                      className="p-1.5 rounded border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface"
+                    >
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFileToDelete(entry)}
+                      aria-label={`Supprimer ${entry.name}`}
+                      className="p-1.5 rounded border border-light-outline dark:border-dark-outline text-danger"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low">

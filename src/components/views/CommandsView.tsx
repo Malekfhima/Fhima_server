@@ -72,16 +72,18 @@ export function CommandsView({
     <>
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Commandes prédéfinies
+          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+            <span className="sm:hidden">Commandes</span>
+            <span className="hidden sm:inline">Commandes prédéfinies</span>
           </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Catalogue fermé de commandes autorisées avec paramètres contraints. Aucun champ de commande libre.
           </p>
         </div>
         <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
           <ShieldCheck className="w-3.5 h-3.5 text-success" aria-hidden="true" />
-          <span>Exécution auditée · sans shell</span>
+          <span className="sm:hidden">Catalogue</span>
+          <span className="hidden sm:inline">Exécution auditée · sans shell</span>
         </span>
       </div>
 
@@ -195,7 +197,8 @@ export function CommandsView({
               className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity duration-state-change"
             >
               <Play className="w-4 h-4" aria-hidden="true" />
-              <span>Exécuter la commande</span>
+              <span className="sm:hidden">Exécuter</span>
+              <span className="hidden sm:inline">Exécuter la commande</span>
             </button>
           </article>
         </div>
@@ -258,7 +261,26 @@ export function CommandsView({
             Voir tout l&apos;audit
           </button>
         </header>
-        <div className="overflow-x-auto">
+        {/* Liste mobile (390 px) */}
+        <div className="md:hidden flex flex-col">
+          {commandHistory.slice(0, 8).map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              onClick={() => setLatestOutput(row)}
+              className="flex items-center justify-between gap-gutter-sm py-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant last:border-0 text-left"
+            >
+              <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                {row.commandLine}
+              </span>
+              <span className="font-mono text-mono-sm text-success tabular-nums shrink-0">
+                {row.timestamp}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low">

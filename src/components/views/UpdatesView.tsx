@@ -21,10 +21,10 @@ export function UpdatesView({ packages, rebootRequired }: UpdatesViewProps) {
     <>
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
             Mises à jour
           </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Paquets APT en attente, correctifs de sécurité et statut de redémarrage. Consultation seule.
           </p>
         </div>
@@ -56,8 +56,8 @@ export function UpdatesView({ packages, rebootRequired }: UpdatesViewProps) {
         </div>
       )}
 
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
-        <article className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+      <section className="grid grid-cols-2 lg:grid-cols-3 gap-gutter-sm lg:gap-gutter-md">
+        <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
           <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Paquets en attente
           </span>
@@ -66,7 +66,7 @@ export function UpdatesView({ packages, rebootRequired }: UpdatesViewProps) {
             Dernière vérif. : il y a 2 h
           </span>
         </article>
-        <article className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-warning/50 flex flex-col gap-gutter-xs">
+        <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-warning/50 flex flex-col gap-gutter-xs">
           <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Correctifs de sécurité
           </span>
@@ -78,7 +78,7 @@ export function UpdatesView({ packages, rebootRequired }: UpdatesViewProps) {
             <span>Priorité haute</span>
           </span>
         </article>
-        <article className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+        <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
           <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Redémarrage noyau
           </span>
@@ -98,7 +98,39 @@ export function UpdatesView({ packages, rebootRequired }: UpdatesViewProps) {
             Source : apt-cache
           </span>
         </div>
-        <div className="overflow-x-auto">
+        {/* Liste mobile (390 px) */}
+        <div className="md:hidden flex flex-col gap-gutter-sm">
+          {packages.map((pkg) => {
+            const isSec = pkg.classification === 'security';
+            return (
+              <div
+                key={pkg.id}
+                className="pb-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant last:border-0 last:pb-0 flex items-center justify-between gap-gutter-xs"
+              >
+                <div className="flex flex-col min-w-0">
+                  <span className="font-mono text-mono-sm font-medium text-light-on-surface dark:text-dark-on-surface truncate">
+                    {pkg.name}
+                  </span>
+                  <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    → {pkg.targetVersion}
+                  </span>
+                </div>
+                {isSec ? (
+                  <span className="inline-flex items-center gap-gutter-xs text-warning font-label text-label-sm shrink-0">
+                    <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{pkg.label}</span>
+                  </span>
+                ) : (
+                  <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+                    {pkg.label}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">

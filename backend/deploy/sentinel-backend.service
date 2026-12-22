@@ -1,0 +1,34 @@
+[Unit]
+Description=Sentinel Ubuntu — backend API
+Documentation=file:///opt/sentinel/backend/INSTALL.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dashboard
+Group=dashboard
+WorkingDirectory=/opt/sentinel/backend
+EnvironmentFile=/etc/sentinel/backend.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/sentinel/venv/bin/uvicorn app.main:app \
+    --host 127.0.0.1 --port 8000 --workers 1 \
+    --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+UMask=0027
+
+# Durcissement compatible avec sudo : NoNewPrivileges=yes et
+# CapabilityBoundingSet= sont volontairement absents, car sudo doit
+# élever les privilèges pour les scripts root autorisés dans sudoers.
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

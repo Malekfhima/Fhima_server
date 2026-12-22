@@ -30,10 +30,11 @@ export function SettingsView({
     <>
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Paramètres &gt; Notifications
+          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+            <span className="sm:hidden">Notifications</span>
+            <span className="hidden sm:inline">Paramètres &gt; Notifications</span>
           </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Canaux d&apos;alerte (Telegram, Discord, e-mail), seuils de déclenchement et périodes de silence.
           </p>
         </div>
@@ -41,15 +42,16 @@ export function SettingsView({
           <button
             type="button"
             onClick={() => onTestNotification(draft.telegramChatId)}
-            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-label text-label-lg hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap"
+            className="inline-flex items-center gap-gutter-xs px-gutter-sm sm:px-gutter-md py-gutter-xs sm:py-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-label text-label-md lg:text-label-lg hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap"
           >
             <Send className="w-4 h-4 text-accent" aria-hidden="true" />
-            <span>Tester l&apos;envoi</span>
+            <span className="sm:hidden">Tester</span>
+            <span className="hidden sm:inline">Tester l&apos;envoi</span>
           </button>
           <button
             type="button"
             onClick={() => onSaveSettings(draft)}
-            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 whitespace-nowrap"
+            className="inline-flex items-center gap-gutter-xs px-gutter-sm sm:px-gutter-md py-gutter-xs sm:py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md lg:text-label-lg hover:opacity-90 whitespace-nowrap"
           >
             <Save className="w-4 h-4" aria-hidden="true" />
             <span>Enregistrer</span>

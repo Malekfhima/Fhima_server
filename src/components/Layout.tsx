@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -73,11 +73,11 @@ export function Layout({
 }: LayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Element | null;
+      if (!target?.closest?.('[data-user-menu]')) {
         setUserMenuOpen(false);
       }
     };
@@ -139,6 +139,98 @@ export function Layout({
     onNavigate(id);
     setMobileMenuOpen(false);
   };
+
+  const renderAlertBadge = (compact = false) => {
+    if (activeAlertCount > 0) {
+      return (
+        <button
+          type="button"
+          onClick={() => onNavigate('alerts')}
+          className={`shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container border border-warning/40 hover:opacity-90 transition-opacity duration-state-change whitespace-nowrap ${compact ? 'py-1' : ''}`}
+        >
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
+          <span className="font-label text-label-sm">
+            Attention · {activeAlertCount} {activeAlertCount > 1 ? 'alertes' : 'alerte'}
+          </span>
+        </button>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => onNavigate('alerts')}
+        className={`shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-success-container dark:bg-dark-success-container text-light-on-success-container dark:text-dark-on-success-container border border-success/40 hover:opacity-90 transition-opacity duration-state-change whitespace-nowrap ${compact ? 'py-1' : ''}`}
+      >
+        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
+        <span className="font-label text-label-sm">Nominal · 0 alerte</span>
+      </button>
+    );
+  };
+
+  const renderUserMenu = () => (
+    <div className="relative" data-user-menu>
+      <button
+        type="button"
+        onClick={() => setUserMenuOpen((v) => !v)}
+        aria-expanded={userMenuOpen}
+        aria-label="Menu utilisateur admin"
+        className="inline-flex items-center justify-center lg:justify-start gap-gutter-sm w-9 lg:w-auto px-0 lg:px-gutter-sm h-9 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change whitespace-nowrap shrink-0"
+      >
+        <UserCheck className="w-4 h-4 text-accent" aria-hidden={true} />
+        <span className="hidden lg:inline font-label text-label-md">admin</span>
+        <ChevronDown
+          className="hidden lg:inline w-3.5 h-3.5 text-light-on-surface-variant dark:text-dark-on-surface-variant"
+          aria-hidden={true}
+        />
+      </button>
+
+      {userMenuOpen && (
+        <div className="absolute right-0 mt-1.5 w-60 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline shadow-lg p-gutter-xs flex flex-col gap-gutter-xs z-40">
+          <div className="px-gutter-sm py-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant">
+            <div className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+              admin
+            </div>
+            <div className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Tailscale · {HOST_INFO.tailscaleIp}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setUserMenuOpen(false);
+              onNavigate('settings');
+            }}
+            className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-left font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+          >
+            <Settings className="w-3.5 h-3.5" aria-hidden={true} />
+            <span>Paramètres &amp; notifications</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setUserMenuOpen(false);
+              onNavigate('audit');
+            }}
+            className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-left font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+          >
+            <ScrollText className="w-3.5 h-3.5" aria-hidden={true} />
+            <span>Journal d&apos;audit</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setUserMenuOpen(false);
+              onResetDemo();
+            }}
+            className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-left font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high border-t border-light-outline-variant dark:border-dark-outline-variant pt-1.5 mt-0.5"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden={true} />
+            <span>Réinitialiser la session</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
 
   const renderSidebarContent = () => (
     <>
@@ -271,7 +363,49 @@ export function Layout({
 
       {/* Main column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 min-h-[56px] px-page-margin-mobile lg:px-page-margin py-gutter-xs bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline flex flex-wrap items-center justify-between gap-gutter-sm">
+        {/* En-tête mobile compact (390 px) */}
+        <header className="lg:hidden sticky top-0 z-30 bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline px-page-margin-mobile py-gutter-sm flex flex-col gap-gutter-xs">
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <button
+              type="button"
+              onClick={() => handleSelect('overview')}
+              className="flex items-center gap-gutter-sm min-w-0 text-left"
+            >
+              <div className="w-7 h-7 rounded bg-light-primary-container dark:bg-dark-primary-container border border-accent/40 flex items-center justify-center text-accent shrink-0">
+                <Server className="w-3.5 h-3.5" aria-hidden={true} />
+              </div>
+              <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface truncate">
+                {HOST_INFO.hostname}
+              </span>
+            </button>
+
+            <div className="flex items-center gap-gutter-xs shrink-0">
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label="Basculer le thème clair ou sombre"
+                className="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface"
+              >
+                {darkMode ? (
+                  <Sun className="w-4 h-4" aria-hidden={true} />
+                ) : (
+                  <Moon className="w-4 h-4" aria-hidden={true} />
+                )}
+              </button>
+              {renderUserMenu()}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-gutter-sm">
+            {renderAlertBadge(true)}
+            <span className="font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+              {HOST_INFO.uptime.replace(/\s+\d+\s+min$/, '')} · {dataAgeSeconds} s
+            </span>
+          </div>
+        </header>
+
+        {/* En-tête ordinateur (1440 px) */}
+        <header className="hidden lg:flex sticky top-0 z-30 min-h-[56px] px-page-margin-mobile lg:px-page-margin py-gutter-xs bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline flex-wrap items-center justify-between gap-gutter-sm">
           <div className="flex flex-wrap items-center gap-gutter-md min-w-0">
             <button
               type="button"
@@ -286,27 +420,7 @@ export function Layout({
               {HOST_INFO.hostname}
             </span>
 
-            {activeAlertCount > 0 ? (
-              <button
-                type="button"
-                onClick={() => onNavigate('alerts')}
-                className="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container border border-warning/40 hover:opacity-90 transition-opacity duration-state-change whitespace-nowrap"
-              >
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
-                <span className="font-label text-label-sm">
-                  Attention · {activeAlertCount} {activeAlertCount > 1 ? 'alertes' : 'alerte'}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onNavigate('alerts')}
-                className="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-success-container dark:bg-dark-success-container text-light-on-success-container dark:text-dark-on-success-container border border-success/40 hover:opacity-90 transition-opacity duration-state-change whitespace-nowrap"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
-                <span className="font-label text-label-sm">Nominal · 0 alerte</span>
-              </button>
-            )}
+            {renderAlertBadge()}
 
             <div className="hidden sm:flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant pl-gutter-sm border-l border-light-outline dark:border-dark-outline whitespace-nowrap">
               <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
@@ -350,74 +464,62 @@ export function Layout({
               )}
             </button>
 
-            <div className="relative" ref={userMenuRef}>
-              <button
-                type="button"
-                onClick={() => setUserMenuOpen((v) => !v)}
-                aria-expanded={userMenuOpen}
-                className="inline-flex items-center gap-gutter-sm px-gutter-sm h-9 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change whitespace-nowrap shrink-0"
-              >
-                <UserCheck className="w-4 h-4 text-accent" aria-hidden={true} />
-                <span className="font-label text-label-md">admin</span>
-                <ChevronDown
-                  className="w-3.5 h-3.5 text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                  aria-hidden={true}
-                />
-              </button>
-
-              {userMenuOpen && (
-                <div className="absolute right-0 mt-1.5 w-60 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline shadow-lg p-gutter-xs flex flex-col gap-gutter-xs z-40">
-                  <div className="px-gutter-sm py-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant">
-                    <div className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                      admin
-                    </div>
-                    <div className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Tailscale · {HOST_INFO.tailscaleIp}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUserMenuOpen(false);
-                      onNavigate('settings');
-                    }}
-                    className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-left font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-                  >
-                    <Settings className="w-3.5 h-3.5" aria-hidden={true} />
-                    <span>Paramètres &amp; notifications</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUserMenuOpen(false);
-                      onNavigate('audit');
-                    }}
-                    className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-left font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-                  >
-                    <ScrollText className="w-3.5 h-3.5" aria-hidden={true} />
-                    <span>Journal d&apos;audit</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUserMenuOpen(false);
-                      onResetDemo();
-                    }}
-                    className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-left font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high border-t border-light-outline-variant dark:border-dark-outline-variant pt-1.5 mt-0.5"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" aria-hidden={true} />
-                    <span>Réinitialiser la session</span>
-                  </button>
-                </div>
-              )}
-            </div>
+            {renderUserMenu()}
           </div>
         </header>
 
-        <main className="flex-1 p-page-margin-mobile lg:p-page-margin flex flex-col gap-section max-w-[1200px] w-full">
+        <main className="flex-1 p-page-margin-mobile lg:p-page-margin pb-24 lg:pb-page-margin flex flex-col gap-gutter-md lg:gap-section max-w-[1200px] w-full">
           {children}
         </main>
       </div>
+
+      {/* Navigation basse mobile (390 px) */}
+      <nav
+        aria-label="Navigation mobile"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-light-surface-container dark:bg-dark-surface-container border-t border-light-outline dark:border-dark-outline grid grid-cols-4 items-center"
+      >
+        {(
+          [
+            { id: 'overview' as RouteId, label: 'Accueil', icon: Activity },
+            { id: 'docker' as RouteId, label: 'Docker', icon: Boxes },
+            { id: 'alerts' as RouteId, label: `Alertes (${activeAlertCount})`, icon: Bell },
+          ]
+        ).map((item) => {
+          const Icon = item.icon;
+          const isActive = activeRoute === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => handleSelect(item.id)}
+              className={`flex flex-col items-center justify-center gap-gutter-xs h-full transition-colors duration-state-change ${
+                isActive
+                  ? 'text-accent'
+                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+              }`}
+            >
+              <Icon className="w-4 h-4" aria-hidden={true} />
+              <span className="font-label text-label-sm">{item.label}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          aria-label="Ouvrir toutes les sections"
+          aria-expanded={mobileMenuOpen}
+          className={`flex flex-col items-center justify-center gap-gutter-xs h-full transition-colors duration-state-change ${
+            mobileMenuOpen ||
+            !['overview', 'docker', 'alerts'].includes(activeRoute)
+              ? 'text-accent'
+              : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+          }`}
+        >
+          <Menu className="w-4 h-4" aria-hidden={true} />
+          <span className="font-label text-label-sm">Plus</span>
+        </button>
+      </nav>
     </div>
   );
 }

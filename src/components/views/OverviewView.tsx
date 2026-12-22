@@ -37,11 +37,11 @@ interface OverviewViewProps {
   onCleanDocker: () => void;
 }
 
-const PERIOD_LABELS: { id: TimePeriod; label: string }[] = [
-  { id: 'direct', label: 'Direct' },
-  { id: '24h', label: '24 h' },
-  { id: '7j', label: '7 jours' },
-  { id: '30j', label: '30 jours' },
+const PERIOD_LABELS: { id: TimePeriod; label: string; shortLabel: string }[] = [
+  { id: 'direct', label: 'Direct', shortLabel: 'Direct' },
+  { id: '24h', label: '24 h', shortLabel: '24 h' },
+  { id: '7j', label: '7 jours', shortLabel: '7 j' },
+  { id: '30j', label: '30 jours', shortLabel: '30 j' },
 ];
 
 export function OverviewView({
@@ -109,10 +109,10 @@ export function OverviewView({
       {/* Titre + Sélecteur de période */}
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
             Vue d&apos;ensemble
           </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Diagnostic immédiat de l&apos;hôte, des ressources et des services essentiels.
           </p>
         </div>
@@ -137,12 +137,13 @@ export function OverviewView({
                       : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
                   }`}
                 >
-                  {item.label}
+                  <span className="sm:hidden">{item.shortLabel}</span>
+                  <span className="hidden sm:inline">{item.label}</span>
                 </button>
               );
             })}
           </div>
-          <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+          <span className="hidden lg:inline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
             Noyau {HOST_INFO.kernel}
           </span>
         </div>
@@ -160,7 +161,7 @@ export function OverviewView({
               <div
                 key={alert.id}
                 role="alert"
-                className={`flex flex-wrap items-center justify-between gap-gutter-md p-gutter-md rounded border ${
+                className={`flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-gutter-sm sm:gap-gutter-md p-gutter-md rounded border ${
                   isError
                     ? 'bg-light-error-container dark:bg-dark-error-container border-danger/50 text-light-on-error-container dark:text-dark-on-error-container'
                     : 'bg-light-warning-container dark:bg-dark-warning-container border-warning/50 text-light-on-warning-container dark:text-dark-on-warning-container'
@@ -178,7 +179,7 @@ export function OverviewView({
                   </div>
                 </div>
                 {alert.actionLabel && (
-                  <div className="flex items-center gap-gutter-sm shrink-0">
+                  <div className="flex items-center gap-gutter-sm w-full sm:w-auto shrink-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -187,7 +188,7 @@ export function OverviewView({
                         else if (alert.actionType === 'view-updates') onNavigate('updates');
                         else if (alert.actionType === 'view-backups') onNavigate('backups');
                       }}
-                      className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change whitespace-nowrap shrink-0"
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-1.5 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change whitespace-nowrap shrink-0"
                     >
                       {alert.actionType === 'restart-immich' ? (
                         <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -207,16 +208,16 @@ export function OverviewView({
       {/* 5 Cartes métriques */}
       <section
         aria-label="Métriques système"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-gutter-md items-stretch"
+        className="grid grid-cols-2 lg:grid-cols-5 gap-gutter-sm lg:gap-gutter-md items-stretch"
       >
-        <article className="h-full flex flex-col justify-between gap-gutter-sm p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
+        <article className="h-full flex flex-col justify-between gap-gutter-xs lg:gap-gutter-sm p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
           <header className="flex items-center justify-between gap-gutter-xs">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               CPU
             </span>
             <span className="inline-flex items-center gap-gutter-xs text-success shrink-0">
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="font-label text-label-sm">Normal</span>
+              <span className="hidden lg:inline font-label text-label-sm">Normal</span>
             </span>
           </header>
           <div className="flex flex-col gap-gutter-xs">
@@ -227,19 +228,19 @@ export function OverviewView({
               8 cœurs · 3,4 GHz
             </span>
           </div>
-          <div className="w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+          <div className="hidden lg:block w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
             <div className="h-full bg-success rounded-full" style={{ width: '28.4%' }} />
           </div>
         </article>
 
-        <article className="h-full flex flex-col justify-between gap-gutter-sm p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
+        <article className="order-last lg:order-none col-span-2 lg:col-span-1 h-full flex flex-col justify-between gap-gutter-xs lg:gap-gutter-sm p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
           <header className="flex items-center justify-between gap-gutter-xs">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Load 1/5/15
             </span>
             <span className="inline-flex items-center gap-gutter-xs text-success shrink-0">
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="font-label text-label-sm">Normal</span>
+              <span className="hidden lg:inline font-label text-label-sm">Normal</span>
             </span>
           </header>
           <div className="flex flex-col gap-gutter-xs">
@@ -250,19 +251,19 @@ export function OverviewView({
               Seuil alerte : 6.00
             </span>
           </div>
-          <div className="w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+          <div className="hidden lg:block w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
             <div className="h-full bg-accent rounded-full" style={{ width: '9.6%' }} />
           </div>
         </article>
 
-        <article className="h-full flex flex-col justify-between gap-gutter-sm p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
+        <article className="h-full flex flex-col justify-between gap-gutter-xs lg:gap-gutter-sm p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
           <header className="flex items-center justify-between gap-gutter-xs">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               RAM
             </span>
             <span className="inline-flex items-center gap-gutter-xs text-success shrink-0">
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="font-label text-label-sm">Normal</span>
+              <span className="hidden lg:inline font-label text-label-sm">Normal</span>
             </span>
           </header>
           <div className="flex flex-col gap-gutter-xs">
@@ -273,19 +274,19 @@ export function OverviewView({
               19,8 / 32,0 Go
             </span>
           </div>
-          <div className="w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+          <div className="hidden lg:block w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
             <div className="h-full bg-accent rounded-full" style={{ width: '61.9%' }} />
           </div>
         </article>
 
-        <article className="h-full flex flex-col justify-between gap-gutter-sm p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
+        <article className="h-full flex flex-col justify-between gap-gutter-xs lg:gap-gutter-sm p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
           <header className="flex items-center justify-between gap-gutter-xs">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Swap
             </span>
             <span className="inline-flex items-center gap-gutter-xs text-success shrink-0">
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="font-label text-label-sm">Normal</span>
+              <span className="hidden lg:inline font-label text-label-sm">Normal</span>
             </span>
           </header>
           <div className="flex flex-col gap-gutter-xs">
@@ -296,19 +297,19 @@ export function OverviewView({
               0,4 / 8,0 Go
             </span>
           </div>
-          <div className="w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+          <div className="hidden lg:block w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
             <div className="h-full bg-success rounded-full" style={{ width: '5%' }} />
           </div>
         </article>
 
-        <article className="h-full flex flex-col justify-between gap-gutter-sm p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
+        <article className="h-full flex flex-col justify-between gap-gutter-xs lg:gap-gutter-sm p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
           <header className="flex items-center justify-between gap-gutter-xs">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Temp.
             </span>
             <span className="inline-flex items-center gap-gutter-xs text-success shrink-0">
               <Thermometer className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="font-label text-label-sm">Normal</span>
+              <span className="hidden lg:inline font-label text-label-sm">Normal</span>
             </span>
           </header>
           <div className="flex flex-col gap-gutter-xs">
@@ -319,7 +320,7 @@ export function OverviewView({
               NVMe 41 °C · Seuil 80 °C
             </span>
           </div>
-          <div className="w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+          <div className="hidden lg:block w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
             <div className="h-full bg-success rounded-full" style={{ width: '67.5%' }} />
           </div>
         </article>
@@ -328,12 +329,12 @@ export function OverviewView({
       {/* 4 Cartes résumées */}
       <section
         aria-label="Synthèse opérationnelle"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-sm lg:gap-gutter-md items-stretch"
       >
         <button
           type="button"
           onClick={() => onNavigate('backups')}
-          className="h-full text-left flex flex-col justify-between gap-gutter-xs p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline hover:border-accent/60 transition-colors duration-state-change"
+          className="h-full text-left flex flex-col justify-between gap-gutter-xs p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline hover:border-accent/60 transition-colors duration-state-change"
         >
           <header className="w-full flex items-center justify-between gap-gutter-xs">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -357,7 +358,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('updates')}
-          className="h-full text-left flex flex-col justify-between gap-gutter-xs p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-warning/50 hover:border-warning transition-colors duration-state-change"
+          className="h-full text-left flex flex-col justify-between gap-gutter-xs p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-warning/50 hover:border-warning transition-colors duration-state-change"
         >
           <header className="w-full flex items-center justify-between gap-gutter-xs">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -381,7 +382,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('disks')}
-          className="h-full text-left flex flex-col justify-between gap-gutter-xs p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline hover:border-accent/60 transition-colors duration-state-change"
+          className="h-full text-left flex flex-col justify-between gap-gutter-xs p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline hover:border-accent/60 transition-colors duration-state-change"
         >
           <header className="w-full flex items-center justify-between gap-gutter-xs">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -405,7 +406,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('sites')}
-          className="h-full text-left flex flex-col justify-between gap-gutter-xs p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline hover:border-accent/60 transition-colors duration-state-change"
+          className="h-full text-left flex flex-col justify-between gap-gutter-xs p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline hover:border-accent/60 transition-colors duration-state-change"
         >
           <header className="w-full flex items-center justify-between gap-gutter-xs">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -434,9 +435,10 @@ export function OverviewView({
           <header className="flex items-center justify-between gap-gutter-sm">
             <div>
               <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                Charge CPU glissante ({chartData.subtitle})
+                <span className="sm:hidden">CPU ({chartData.subtitle})</span>
+                <span className="hidden sm:inline">Charge CPU glissante ({chartData.subtitle})</span>
               </h2>
-              <span className="font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span className="hidden sm:inline font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Moy. {chartData.cpuAvg} · Pic {chartData.cpuPeak}
               </span>
             </div>
@@ -447,7 +449,7 @@ export function OverviewView({
             </span>
           </header>
 
-          <div className="w-full h-44">
+          <div className="w-full h-32 lg:h-44">
             <svg
               viewBox="0 0 520 160"
               className="w-full h-full overflow-visible"
@@ -512,9 +514,10 @@ export function OverviewView({
           <header className="flex flex-wrap items-center justify-between gap-gutter-sm">
             <div>
               <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                Débit réseau entrant / sortant ({chartData.subtitle})
+                <span className="sm:hidden">Réseau ({chartData.subtitle})</span>
+                <span className="hidden sm:inline">Débit réseau entrant / sortant ({chartData.subtitle})</span>
               </h2>
-              <span className="font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span className="hidden sm:inline font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Interface {HOST_INFO.interfaceName} · {HOST_INFO.interfaceSpeed}
               </span>
             </div>
@@ -540,7 +543,7 @@ export function OverviewView({
             </div>
           </header>
 
-          <div className="w-full h-44">
+          <div className="w-full h-32 lg:h-44">
             <svg
               viewBox="0 0 520 160"
               className="w-full h-full overflow-visible"
@@ -641,7 +644,7 @@ export function OverviewView({
                   ) : (
                     <span className="inline-flex items-center gap-gutter-xs text-success">
                       <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span className="font-label text-label-sm">Normal</span>
+                      <span className="hidden lg:inline font-label text-label-sm">Normal</span>
                     </span>
                   )}
                 </div>

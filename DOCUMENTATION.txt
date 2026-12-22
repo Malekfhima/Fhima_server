@@ -1,0 +1,522 @@
+================================================================================
+SENTINEL UBUNTU — DOCUMENTATION DU PROJET
+================================================================================
+Version : 1.0.0
+Date    : 22 décembre 2026
+Langues : interface et backend en français ; code et API en anglais technique.
+
+--------------------------------------------------------------------------------
+1. PRÉSENTATION
+--------------------------------------------------------------------------------
+Sentinel Ubuntu est un tableau de bord d'administration pour un serveur Ubuntu
+auto-hébergé. Il est destiné à un seul administrateur.
+
+Le projet a deux parties :
+  - un frontend React (Vite, TypeScript, Tailwind CSS) à la racine du dépôt ;
+  - un backend Python (FastAPI, SQLAlchemy, SQLite, Alembic) dans backend/.
+
+Le backend expose une API REST sous /api/v1, un flux SSE pour les métriques et
+les journaux, et des tâches de fond pour la maintenance. En production, le
+frontend et l'API sont publiés en HTTPS par Tailscale Serve. Aucun port n'est
+ouvert publiquement.
+
+Modules couverts : authentification, métriques système, Docker, services
+systemd, maintenance, sauvegardes, mises à jour APT, disques/SMART, sécurité de
+l'hôte, sites et certificats TLS, tâches planifiées, fichiers, commandes
+prédéfinies, alertes et notifications, journal d'audit.
+
+--------------------------------------------------------------------------------
+2. ÉTAT ACTUEL
+--------------------------------------------------------------------------------
+- Frontend : les 15 écrans existent et sont adaptés aux petits écrans (390 px)
+  et au bureau (1440 px). Les données viennent encore de src/data/initialState.ts
+  (données statiques). Le frontend n'appelle pas encore l'API.
+- Backend : complet et testé (111 tests). Il fonctionne de façon autonome.
+- Pour brancher le frontend sur l'API : ajouter un proxy Vite pour /api, puis
+  remplacer les données statiques par des appels fetch vers /api/v1/... avec
+  l'en-tête X-CSRF-Token pour les requêtes d'écriture.
+
+--------------------------------------------------------------------------------
+3. ARBORESCENCE
+--------------------------------------------------------------------------------
+Racine du dépôt
+  index.html                 page HTML du frontend
+  package.json               dépendances et scripts npm
+  vite.config.ts             configuration Vite
+  tsconfig.json              configuration TypeScript
+  DOCUMENTATION.txt          ce fichier
+  src/
+    main.tsx                 point d'entrée React
+    App.tsx                  état global et routage interne (activeRoute)
+    index.css                styles Tailwind
+    types/sentinel.ts        types TypeScript (routes, entités, état)
+    data/initialState.ts     données statiques de démonstration
+    components/
+      Layout.tsx             coque : en-tête, navigation, menu utilisateur
+      ConfirmModal.tsx       fenêtre de confirmation
+      FeedbackBanner.tsx     bandeau de message
+      views/                 15 vues :
+        OverviewView, DockerView, ServicesView, DisksView, SitesView,
+        MaintenanceView, BackupsView, UpdatesView, TasksView, FilesView,
+        CommandsView, SecurityView, AlertsView, AuditView, SettingsView
+  backend/
+    ARCHITECTURE.md          architecture et contrat d'API détaillés
+    INSTALL.md               guide d'installation en production
+    pyproject.toml           configuration du projet Python
+    requirements.txt         dépendances d'exécution
+    requirements-dev.txt     dépendances d'exécution + tests
+    alembic.ini              configuration Alembic
+    migrations/              migrations de base de données
+      env.py
+      versions/751f292447d8_initial_schema.py
+    app/
+      main.py                création de l'application FastAPI
+      config.py              configuration lue dans l'environnement
+      db.py                  moteur SQLAlchemy et sessions
+      deps.py                dépendances : session, authentification, CSRF
+      errors.py              erreurs applicatives et format uniforme
+      utils.py               dates UTC, tailles et durées lisibles
+      cli.py                 CLI : création d'admin, réinitialisation
+      security/              Argon2, TOTP, sessions, CSRF, limitation, audit
+      models/                tables SQLAlchemy
+      schemas/               schémas Pydantic
+      routers/               routes REST et SSE
+      services/              métriques, alertes, tâches, fichiers, commandes
+      integrations/          Docker proxy, systemd, scripts, APT, SMART, etc.
+    scripts/                 7 scripts root autorisés par sudoers
+    deploy/
+      sentinel-backend.service   unité systemd
+      docker-compose.proxy.yml   proxy Docker
+      sudoers.sentinel           règles sudoers
+      env.example                modèle de configuration
+    tests/                   111 tests pytest
+    .venv/                   environnement Python local (non versionné)
+
+--------------------------------------------------------------------------------
+4. PRÉREQUIS
+--------------------------------------------------------------------------------
+Développement :
+  - Node.js 20 ou plus (pour Vite et React) ;
+  - Python 3.11 ou plus (testé avec Python 3.14) ;
+  - npm et python3-venv.
+
+Production (Ubuntu 24.04) :
+  - Docker Engine et le plugin Compose ;
+  - Tailscale ;
+  - sqlite3, ufw, fail2ban, smartmontools, restic, sudo.
+  Voir backend/INSTALL.md pour la liste exacte.
+
+--------------------------------------------------------------------------------
+5. DÉMARRAGE RAPIDE (DÉVELOPPEMENT)
+--------------------------------------------------------------------------------
+5.1 Frontend
+  npm install            (si node_modules est absent)
+  npm run dev
+  Adresse : http://localhost:3000
+  Autres scripts : npm run build, npm run preview, npm run lint.
+
+5.2 Backend
+  cd backend
+
+  # Dépendances (une seule fois)
+  python3 -m venv .venv
+  .venv/bin/pip install -r requirements-dev.txt
+
+  # Variables pour un essai local en HTTP
+  export COOKIE_SECURE=false
+  export ENABLE_SUDO=false
+  export SCRIPTS_DIR="$PWD/scripts"
+  # Optionnel : couper les boucles de fond
+  # export COLLECTOR_ENABLED=false ALERTS_ENABLED=false HEARTBEAT_ENABLED=false
+
+  # Base de données (SQLite : backend/sentinel.db)
+  .venv/bin/alembic upgrade head
+
+  # Administrateur (mot de passe demandé, 12 caractères minimum)
+  .venv/bin/python -m app.cli create-admin --username admin
+
+  # Serveur API
+  .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+5.3 Vérifications
+  curl -i http://127.0.0.1:8000/api/v1/health
+  Réponse attendue sans session : HTTP 401 avec un corps JSON d'erreur.
+  Documentation : http://127.0.0.1:8000/api/v1/docs (après connexion).
+
+5.4 Commandes CLI du backend
+  .venv/bin/python -m app.cli create-admin --username admin
+  .venv/bin/python -m app.cli reset-password --username admin
+  .venv/bin/python -m app.cli disenroll-totp --username admin
+
+5.5 Brancher le frontend sur l'API (développement)
+  Dans vite.config.ts, section server :
+    server: {
+      proxy: {
+        '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      },
+    },
+  Le frontend appelle alors /api/v1/... sur la même origine (port 3000).
+  Les cookies de session fonctionnent sans CORS.
+
+--------------------------------------------------------------------------------
+6. FRONTEND
+--------------------------------------------------------------------------------
+Technologies : React 19, Vite 8, TypeScript, Tailwind CSS 4, lucide-react.
+
+Écrans (identifiants de route dans src/types/sentinel.ts) :
+  overview     Vue d'ensemble
+  docker       Conteneurs Docker
+  services     Services système
+  disks        Disques et SMART
+  sites        Sites et certificats TLS
+  maintenance  Maintenance
+  backups      Sauvegardes
+  updates      Mises à jour
+  tasks        Tâches planifiées
+  files        Fichiers
+  commands     Commandes
+  security     Sécurité
+  alerts       Alertes
+  audit        Journal d'audit
+  settings     Paramètres
+
+Responsive :
+  - Desktop (1440 px) : tableaux et disposition d'origine.
+  - Mobile (390 px) : en-tête compact, navigation basse
+    (Accueil / Docker / Alertes / Plus), listes en cartes à la place des
+    tableaux, grilles compactes. Le bouton « Plus » ouvre le tiroir de
+    navigation existant.
+  - Maquettes 390 px : 10 écrans (vue d'ensemble, commandes, disques, fichiers,
+    mises à jour, paramètres, sauvegardes, sécurité, sites, tâches).
+
+Navigation : pas de routeur URL. L'écran actif est stocké dans l'état React
+(activeRoute dans App.tsx).
+
+--------------------------------------------------------------------------------
+7. CONFIGURATION DU BACKEND
+--------------------------------------------------------------------------------
+La configuration est lue dans l'environnement ou dans un fichier .env placé
+dans backend/. Aucune valeur n'est renvoyée par l'API (sauf les champs publics
+de notification).
+
+Variables principales :
+  APP_ENV                  development ou production (défaut : development)
+  APP_SECRET_KEY           clé de chiffrement/signature (obligatoire en prod)
+  DATABASE_URL             sqlite:///./sentinel.db par défaut
+  BIND_HOST / BIND_PORT    127.0.0.1 / 8000 (utilisés par uvicorn)
+  SESSION_TTL_HOURS        durée de session (défaut : 12)
+  COOKIE_SECURE            true en production, false en essai HTTP local
+  DOCKER_PROXY_URL         http://127.0.0.1:2375
+  UPLOADS_ROOT             /srv/uploads
+  MAX_UPLOAD_MB            taille max par fichier (défaut : 2048)
+  UPLOADS_QUOTA_GB         quota global (défaut : 50)
+  ALLOWED_STACKS           immich,traefik,nextcloud
+  ALLOWED_SERVICES         ssh,docker,tailscaled,ufw
+  ALLOWED_PARTITIONS       /,/var/lib/docker,/mnt/nas-data
+  MONITORED_SITES          URLs séparées par des virgules
+  BACKUP_REPOS             noms de dépôts séparés par des virgules
+  HEARTBEAT_URL            URL de surveillance externe (facultatif)
+  HEARTBEAT_INTERVAL_S     période du signal (défaut : 60)
+  METRICS_INTERVAL_S       période de collecte (défaut : 5)
+  ALERT_DISK_PCT           85
+  ALERT_RAM_PCT            90
+  TELEGRAM_BOT_TOKEN, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD
+  SCRIPTS_DIR              /opt/sentinel/scripts
+  ENABLE_SUDO              true en production, false pour les tests locaux
+  COLLECTOR_ENABLED, ALERTS_ENABLED, HEARTBEAT_ENABLED (true par défaut)
+  JOBS_SYNC                true : tâches exécutées immédiatement (tests)
+
+En production, le serveur refuse de démarrer si APP_ENV=production et que
+APP_SECRET_KEY vaut la valeur de développement ou fait moins de 32 caractères.
+
+--------------------------------------------------------------------------------
+8. BASE DE DONNÉES
+--------------------------------------------------------------------------------
+SQLite par défaut, gérée par SQLAlchemy et Alembic.
+Production : /var/lib/sentinel/dashboard.db.
+
+Tables :
+  users             administrateur (mot de passe Argon2id, secret TOTP)
+  backup_codes      codes de secours hachés (usage unique)
+  sessions          sessions serveur (jeton haché, expiration, IP, agent)
+  login_attempts    tentatives de connexion (limitation + audit)
+  audit_log         journal d'audit
+  metric_samples    échantillons bruts (conservés 24 h)
+  metric_rollups    agrégats 5 min (7 j) et 1 h (30 j)
+  alerts            alertes actives, acquittées, résolues
+  jobs              tâches de fond (progression, résultat)
+  settings          réglages (seuils, silence, secrets chiffrés)
+  backup_runs       historique des sauvegardes
+  command_runs      historique des commandes prédéfinies
+
+Migrations :
+  cd backend
+  .venv/bin/alembic upgrade head
+  .venv/bin/alembic current
+
+Purge automatique (toutes les heures) : échantillons > 24 h, agrégats 5 min
+> 7 j, agrégats 1 h > 30 j, tentatives de connexion > 7 j.
+
+--------------------------------------------------------------------------------
+9. API
+--------------------------------------------------------------------------------
+Préfixe : /api/v1
+Format de succès :
+  { "data": ... }                       objet ou liste
+  { "data": [ ... ], "meta": { ... } }  liste avec total/limit/offset
+Format d'erreur (tous les codes 4xx/5xx) :
+  { "error": { "code": "...", "message": "...", "details": {} } }
+Codes : AUTH_REQUIRED, AUTH_INVALID_CREDENTIALS, AUTH_TOTP_REQUIRED,
+AUTH_TOTP_INVALID, AUTH_LOCKED, CSRF_INVALID, FORBIDDEN, NOT_FOUND,
+VALIDATION_ERROR, CONFLICT, JOB_ALREADY_RUNNING, NOT_CONFIGURED,
+SOURCE_UNAVAILABLE, RATE_LIMITED, INTERNAL_ERROR.
+Dates : ISO 8601 UTC (suffixe Z).
+
+Authentification :
+  - Toutes les routes exigent une session, sauf POST /api/v1/auth/login.
+  - POST /auth/login renvoie un cookie sid (HttpOnly, Secure, SameSite=Strict)
+    et un jeton CSRF. Envoyer ce jeton dans l'en-tête X-CSRF-Token pour toute
+    méthode POST, PUT, PATCH ou DELETE.
+  - GET /auth/me renvoie l'utilisateur, le jeton CSRF et l'état TOTP.
+
+Routes :
+
+  Authentification
+    POST /api/v1/auth/login                       connexion (mot de passe + TOTP ou code de secours)
+    POST /api/v1/auth/logout                      déconnexion
+    GET  /api/v1/auth/me                          utilisateur courant + jeton CSRF
+    GET  /api/v1/auth/totp/setup                  secret TOTP + codes de secours (enrôlement)
+    POST /api/v1/auth/totp/confirm                confirmation de l'enrôlement
+    POST /api/v1/auth/backup-codes/regenerate     nouveaux codes de secours
+    POST /api/v1/auth/password                    changement de mot de passe
+
+  Métriques et flux SSE
+    GET  /api/v1/metrics/current                  instantané (CPU, load, RAM, swap, disques, température, réseau, uptime)
+    GET  /api/v1/metrics/history?range=24h|7d|30d&metric=cpu_pct
+    GET  /api/v1/events/metrics                   SSE métriques (une poussée toutes les 5 s)
+    GET  /api/v1/events/logs?source=journal|docker&unit=...&container=...&tail=...
+    GET  /api/v1/events/jobs/{job_id}             SSE progression d'une tâche
+
+  Docker
+    GET  /api/v1/docker/stacks                    conteneurs groupés par stack Compose
+    POST /api/v1/docker/containers/{ref}/{action} action = start | stop | restart
+                                                  (stop exige {"confirm": true})
+    GET  /api/v1/docker/containers/{ref}/logs?tail=100
+
+  Services système (ssh, docker, tailscaled, ufw)
+    GET  /api/v1/services                         état, activité, mémoire
+    POST /api/v1/services/{name}/restart          {"confirm": true}
+    GET  /api/v1/services/{name}/logs?lines=100
+
+  Maintenance et tâches de fond
+    POST /api/v1/maintenance/docker/prune         {"scope": "images"|"cache"|"all", "confirm": true}
+    POST /api/v1/maintenance/apt/purge            {"confirm": true}
+    POST /api/v1/maintenance/journal/vacuum       {"confirm": true}
+    POST /api/v1/maintenance/stacks/{stack}/update  {"confirm": true}
+    POST /api/v1/maintenance/backups/run          {"repo": "...", "confirm": true}
+    GET  /api/v1/jobs                             liste (paramètre active=true)
+    GET  /api/v1/jobs/{job_id}                    état et progression
+
+  Exploration système (lecture seule)
+    GET  /api/v1/backups/repos                    dépôts et état
+    GET  /api/v1/backups/runs                     historique des sauvegardes
+    GET  /api/v1/updates                          paquets APT disponibles
+    GET  /api/v1/storage/disks                    disques SMART et partitions
+    GET  /api/v1/security                         échecs SSH, Fail2ban, ports, UFW
+    GET  /api/v1/sites                            sites, latence, expiration TLS
+    GET  /api/v1/tasks                            timers systemd et cron
+
+  Fichiers (confinés à UPLOADS_ROOT)
+    GET    /api/v1/files?path=...                 liste d'un dossier
+    POST   /api/v1/files/folders                  {"path": "...", "name": "..."}
+    POST   /api/v1/files/upload?path=...          fichiers multipart (champ "files")
+    GET    /api/v1/files/download?path=...        téléchargement
+    DELETE /api/v1/files?path=...                 suppression
+
+  Commandes prédéfinies
+    GET  /api/v1/commands                         catalogue et paramètres
+    POST /api/v1/commands/run                     {"id": "...", "params": {...}}
+    GET  /api/v1/commands/history?limit=50
+    Commandes : journalctl, df, docker-ps, ufw-status, tailscale-status.
+
+  Alertes et paramètres
+    GET  /api/v1/alerts?include_acknowledged=false
+    POST /api/v1/alerts/{alert_id}/ack
+    GET  /api/v1/settings/notifications
+    PUT  /api/v1/settings/notifications
+    POST /api/v1/settings/notifications/test      {"channel": "telegram"|"discord"|"email"}
+
+  Audit, santé, documentation
+    GET  /api/v1/audit?limit=50&offset=0&category=...&result=...
+    GET  /api/v1/health                           état du service (session requise)
+    GET  /api/v1/openapi.json                     schéma OpenAPI (session requise)
+    GET  /api/v1/docs                             interface Swagger (session requise)
+
+--------------------------------------------------------------------------------
+10. SÉCURITÉ
+--------------------------------------------------------------------------------
+- Mot de passe : Argon2id, 12 caractères minimum.
+- TOTP : fenêtre ±1 pas, anti-rejeu par compteur. 8 codes de secours hachés,
+  à usage unique.
+- Session : jeton aléatoire 256 bits ; seul son SHA-256 est stocké. Cookie
+  HttpOnly, Secure, SameSite=Strict. Expiration glissante (12 h par défaut).
+  Révocation à la déconnexion et au changement de mot de passe.
+- CSRF : jeton dérivé de la session (HMAC avec APP_SECRET_KEY), exigé dans
+  X-CSRF-Token pour les méthodes d'écriture. Échec CSRF audité.
+- Limitation : 5 échecs de connexion en 15 min (par IP ou par compte) bloquent
+  les tentatives pendant 15 min (HTTP 423 AUTH_LOCKED).
+- Contrôle d'accès : seule la connexion est publique. Toutes les autres routes
+  exigent une session valide, y compris /health et /docs.
+- Listes blanches : services, stacks, partitions, dépôts, sites, commandes.
+  Aucun shell libre, aucun exec dans un conteneur.
+- subprocess toujours appelé avec une liste d'arguments et shell=False.
+- Fichiers : refus de « .. », des liens symboliques, des chemins hors racine ;
+  quota global et taille maximale par fichier ; aucune exécution.
+- Docker : passe uniquement par docker-socket-proxy sur 127.0.0.1, avec
+  CONTAINERS=1, POST=0, ALLOW_START=1, ALLOW_STOP=1, ALLOW_RESTARTS=1.
+- Secrets : les jetons Telegram, webhooks Discord et mots de passe SMTP sont
+  chiffrés en base (Fernet dérivé de APP_SECRET_KEY) et ne sont jamais renvoyés.
+- Audit : connexions réussies et échouées, échecs CSRF, actions Docker,
+  services, maintenance, fichiers, commandes, alertes, paramètres.
+- En-têtes HTTP : X-Content-Type-Options, X-Frame-Options, Referrer-Policy,
+  Cache-Control: no-store sur /api.
+
+--------------------------------------------------------------------------------
+11. SCRIPTS PRIVILÉGIÉS ET SUDOERS
+--------------------------------------------------------------------------------
+Les scripts sont installés root:root 0750 dans /opt/sentinel/scripts.
+Ils sont autorisés un par un dans /etc/sudoers.d/sentinel, sans joker.
+
+  svc-restart.sh <ssh|docker|tailscaled|ufw>       redémarre un service
+  docker-maintenance.sh prune-images               docker image prune -af
+  docker-maintenance.sh prune-cache                docker builder prune -af
+  docker-maintenance.sh prune-all                  les deux
+  docker-maintenance.sh stack-update <stack>       compose pull + up -d
+  backup-run.sh <repo>                             sauvegarde restic
+  apt-purge.sh                                     apt-get clean
+  journal-vacuum.sh                                journalctl --vacuum-size=250M
+  ufw-status.sh                                    ufw status verbose
+  tailscale-status.sh                              tailscale status
+
+Le backend valide aussi chaque argument avant l'appel (sudo_runner.py).
+Sans root ou hors production, ENABLE_SUDO=false exécute le script directement.
+Le service systemd n'active pas NoNewPrivileges, car sudo en a besoin.
+
+--------------------------------------------------------------------------------
+12. TÂCHES DE FOND ET ALERTES
+--------------------------------------------------------------------------------
+Boucles démarrées au démarrage du serveur :
+  - collecteur de métriques : échantillon toutes les 5 s, agrégats, purge horaire ;
+  - moteur d'alertes : évaluation toutes les 30 s ;
+  - heartbeat : signal HTTP périodique vers HEARTBEAT_URL.
+
+Alertes créées automatiquement :
+  - disque au-dessus du seuil (défaut 85 %) ;
+  - RAM au-dessus du seuil (défaut 90 %) ;
+  - service de la liste blanche arrêté (gravité critique).
+Une alerte active n'est pas dupliquée. Elle est résolue quand la condition
+disparaît. Les nouvelles alertes sont notifiées sur Telegram, Discord et
+e-mail selon les canaux configurés. Les périodes de silence (ex. 22:00–07:00)
+bloquent les notifications, sauf les alertes critiques si
+« always_notify_critical » est activé.
+
+--------------------------------------------------------------------------------
+13. TESTS
+--------------------------------------------------------------------------------
+  cd backend
+  .venv/bin/pytest
+Résultat attendu : 111 passed.
+
+Les tests utilisent une base SQLite temporaire, un dossier d'uploads temporaire
+et simulent le proxy Docker et les scripts. Aucune action réelle n'est faite.
+Fichiers de test :
+  tests/test_auth.py             connexion, session, TOTP, codes de secours, mot de passe
+  tests/test_security_auth.py    contournement session, CSRF, accès aux routes, secrets
+  tests/test_metrics.py          collecte, agrégats, historique, purge, SSE
+  tests/test_docker.py           stacks, actions autorisées, contournements
+  tests/test_services.py         liste blanche, redémarrage, journaux
+  tests/test_maintenance.py      tâches de fond, verrou anti-doublon, scripts
+  tests/test_files.py            confinement, traversées, liens, quota, taille
+  tests/test_commands.py         catalogue, validation, exécution, historique
+  tests/test_alerts.py           seuils, dédoublonnage, silence, notifications
+  tests/test_system.py           sauvegardes, APT, disques, sécurité, sites, tâches
+  tests/test_audit.py            journal d'audit, filtres, pagination
+
+--------------------------------------------------------------------------------
+14. DÉPLOIEMENT EN PRODUCTION
+--------------------------------------------------------------------------------
+Le guide complet est dans backend/INSTALL.md. Résumé :
+  1. Installer les paquets (python3-venv, docker, tailscale, ufw, fail2ban,
+     smartmontools, restic).
+  2. Créer l'utilisateur système dashboard, sans sudo, hors groupe docker,
+     dans le groupe systemd-journal.
+  3. Copier le backend dans /opt/sentinel/backend (root, non modifiable),
+     créer /opt/sentinel/venv, /var/lib/sentinel, /srv/uploads.
+  4. Copier deploy/env.example vers /etc/sentinel/backend.env (0600) et définir
+     APP_SECRET_KEY (36 caractères ou plus).
+  5. Installer les scripts dans /opt/sentinel/scripts (root:root 0750) et
+     deploy/sudoers.sentinel dans /etc/sudoers.d/sentinel (0440), puis vérifier
+     avec : visudo -cf /etc/sudoers.d/sentinel
+  6. Démarrer le proxy Docker :
+     docker compose -f /opt/sentinel/deploy/docker-compose.proxy.yml up -d
+  7. En tant que dashboard : alembic upgrade head, puis
+     python -m app.cli create-admin --username admin.
+  8. Installer et activer sentinel-backend.service.
+  9. Publier avec Tailscale Serve :
+     tailscale serve --bg --set-path /api http://127.0.0.1:8000
+     tailscale serve --bg --set-path / http://127.0.0.1:4173
+  10. Se connecter, puis activer TOTP via /api/v1/auth/totp/setup.
+
+--------------------------------------------------------------------------------
+15. DÉPANNAGE
+--------------------------------------------------------------------------------
+« Found another Vite dev process for this project »
+  Un serveur Vite tourne déjà sur le port 3000. Utiliser l'adresse existante
+  ou arrêter l'ancien processus : kill <PID>, puis npm run dev.
+
+« zsh: parse error near '}' » après collage d'un extrait proxy
+  L'extrait TypeScript a été collé dans le terminal. Il doit être placé dans
+  vite.config.ts, pas exécuté en shell.
+
+HTTP 401 AUTH_REQUIRED sur toutes les routes
+  La session est absente ou expirée. Se connecter via POST /api/v1/auth/login.
+  En HTTP local, mettre COOKIE_SECURE=false, sinon le navigateur n'envoie pas
+  le cookie.
+
+HTTP 403 CSRF_INVALID
+  L'en-tête X-CSRF-Token manque ou ne correspond pas à la session. Utiliser
+  le jeton renvoyé par /auth/login ou /auth/me.
+
+HTTP 423 AUTH_LOCKED
+  Cinq échecs de connexion en 15 minutes. Attendre la fin du blocage
+  (détail retry_after_s dans la réponse).
+
+HTTP 502 SOURCE_UNAVAILABLE
+  Une source est indisponible (proxy Docker, commande système, script absent).
+  En développement, les scripts de /opt/sentinel/scripts n'existent pas :
+  les actions de maintenance échouent donc avec 502.
+
+Le serveur refuse de démarrer en production
+  APP_SECRET_KEY est absente ou trop courte. En générer une :
+  python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+
+Erreur npm install (ERESOLVE)
+  Utiliser : npm install --legacy-peer-deps
+
+SMART, Fail2ban, cron affichent « indisponible » ou « Inconnu »
+  Ces lectures demandent parfois root ou un historique non disponible.
+  L'API renvoie un avertissement sans erreur 500.
+
+--------------------------------------------------------------------------------
+16. DOCUMENTS LIÉS
+--------------------------------------------------------------------------------
+  DOCUMENTATION.txt              ce document
+  backend/ARCHITECTURE.md        architecture et contrat d'API détaillés
+  backend/INSTALL.md             guide d'installation en production
+  backend/deploy/env.example     modèle de configuration
+  backend/deploy/sudoers.sentinel
+  backend/deploy/sentinel-backend.service
+  backend/deploy/docker-compose.proxy.yml
+================================================================================
+FIN DE LA DOCUMENTATION
+================================================================================

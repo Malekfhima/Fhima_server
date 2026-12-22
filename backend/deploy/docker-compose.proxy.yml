@@ -1,0 +1,37 @@
+# Proxy Docker en lecture + start/stop/restart uniquement, écoute sur 127.0.0.1.
+# Déployer avec : docker compose -f /opt/sentinel/deploy/docker-compose.proxy.yml up -d
+# Épingler l'image par digest en production.
+services:
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: sentinel-docker-proxy
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "127.0.0.1:2375:2375"
+    environment:
+      # Lecture
+      CONTAINERS: 1
+      IMAGES: 1
+      LOG: 1
+      NETWORKS: 1
+      INFO: 1
+      # Aucune écriture générique
+      POST: 0
+      EXEC: 0
+      BUILD: 0
+      COMMIT: 0
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      ALLOW_RESTARTS: 1
+    read_only: true
+    tmpfs:
+      - /run
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
