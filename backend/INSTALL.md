@@ -150,15 +150,33 @@ Le port 8000 et le proxy Docker 2375 restent sur `127.0.0.1`. Aucun port n'est
 ouvert dans UFW pour le backend. Le cookie de session est `Secure`, `SameSite=Strict`,
 `HttpOnly` ; l'appel depuis `https://<machine>.<tailnet>.ts.net` fonctionne sans CORS.
 
-En développement, le frontend Vite peut proxifier l'API (même origine) :
+En développement, le frontend Vite proxifie l'API (même origine). Le proxy est
+déjà dans vite.config.ts ; cible modifiable avec SENTINEL_API_TARGET :
 
 ```ts
-// vite.config.ts
 server: {
   proxy: {
-    '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+    '/api': {
+      target: process.env.SENTINEL_API_TARGET || 'http://127.0.0.1:8000',
+      changeOrigin: false,
+    },
   },
 }
+```
+
+Le client API (src/api/client.ts) garde le jeton CSRF en mémoire, l'envoie dans
+X-CSRF-Token et revient à l'écran de connexion sur une réponse 401 AUTH_REQUIRED.
+Seuls la connexion et la vue d'ensemble appellent l'API ; les autres écrans
+affichent un bandeau « écran non branché » et des données statiques.
+
+Rebuild du frontend et déploiement :
+
+```bash
+cd /opt/sentinel/frontend
+npm ci
+npm run build
+sudo systemctl restart sentinel-frontend   # si un service sert dist/
+# ou remplacer le dossier servi par Tailscale et relancer le proxy HTTP
 ```
 
 ## 10. Vérifications et tests

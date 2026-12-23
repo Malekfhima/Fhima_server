@@ -8,7 +8,6 @@ import {
   CalendarClock,
   CheckCircle2,
   ChevronDown,
-  Clock,
   Cpu,
   DownloadCloud,
   Folder,
@@ -16,7 +15,6 @@ import {
   HardDrive,
   Menu,
   Moon,
-  RefreshCw,
   RotateCcw,
   ScrollText,
   Server,
@@ -29,7 +27,6 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { HOST_INFO } from '../data/initialState';
 import { RouteId } from '../types/sentinel';
 
 interface LayoutProps {
@@ -37,14 +34,12 @@ interface LayoutProps {
   onNavigate: (route: RouteId) => void;
   darkMode: boolean;
   onToggleTheme: () => void;
-  activeAlertCount: number;
-  pendingUpdatesCount: number;
-  containerCount: number;
-  serviceCount: number;
-  dataAgeSeconds: number;
-  isRefreshing: boolean;
-  onRefresh: () => void;
-  onResetDemo: () => void;
+  activeAlertCount: number | null;
+  pendingUpdatesCount: number | null;
+  containerCount: number | null;
+  serviceCount: number | null;
+  onLogout: () => void;
+  username: string;
   children: React.ReactNode;
 }
 
@@ -65,10 +60,8 @@ export function Layout({
   pendingUpdatesCount,
   containerCount,
   serviceCount,
-  dataAgeSeconds,
-  isRefreshing,
-  onRefresh,
-  onResetDemo,
+  onLogout,
+  username,
   children,
 }: LayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -92,8 +85,20 @@ export function Layout({
     {
       title: 'Infrastructure',
       items: [
-        { id: 'docker', label: 'Docker', icon: Boxes, badge: containerCount, badgeTone: 'neutral' },
-        { id: 'services', label: 'Services', icon: Cpu, badge: serviceCount, badgeTone: 'neutral' },
+        {
+          id: 'docker',
+          label: 'Docker',
+          icon: Boxes,
+          badge: containerCount ?? undefined,
+          badgeTone: 'neutral',
+        },
+        {
+          id: 'services',
+          label: 'Services',
+          icon: Cpu,
+          badge: serviceCount ?? undefined,
+          badgeTone: 'neutral',
+        },
         { id: 'disks', label: 'Disques', icon: HardDrive },
         { id: 'sites', label: 'Sites', icon: Globe },
       ],
@@ -107,7 +112,10 @@ export function Layout({
           id: 'updates',
           label: 'Mises à jour',
           icon: DownloadCloud,
-          badge: pendingUpdatesCount > 0 ? pendingUpdatesCount : undefined,
+          badge:
+            pendingUpdatesCount !== null && pendingUpdatesCount > 0
+              ? pendingUpdatesCount
+              : undefined,
           badgeTone: 'warning',
         },
         { id: 'tasks', label: 'Tâches', icon: CalendarClock },
@@ -123,7 +131,8 @@ export function Layout({
           id: 'alerts',
           label: 'Alertes',
           icon: Bell,
-          badge: activeAlertCount > 0 ? activeAlertCount : undefined,
+          badge:
+            activeAlertCount !== null && activeAlertCount > 0 ? activeAlertCount : undefined,
           badgeTone: 'danger',
         },
         { id: 'audit', label: 'Audit', icon: ScrollText },
@@ -141,7 +150,7 @@ export function Layout({
   };
 
   const renderAlertBadge = (compact = false) => {
-    if (activeAlertCount > 0) {
+    if (activeAlertCount !== null && activeAlertCount > 0) {
       return (
         <button
           type="button"
@@ -173,11 +182,11 @@ export function Layout({
         type="button"
         onClick={() => setUserMenuOpen((v) => !v)}
         aria-expanded={userMenuOpen}
-        aria-label="Menu utilisateur admin"
+        aria-label="Menu utilisateur"
         className="inline-flex items-center justify-center lg:justify-start gap-gutter-sm w-9 lg:w-auto px-0 lg:px-gutter-sm h-9 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change whitespace-nowrap shrink-0"
       >
         <UserCheck className="w-4 h-4 text-accent" aria-hidden={true} />
-        <span className="hidden lg:inline font-label text-label-md">admin</span>
+        <span className="hidden lg:inline font-label text-label-md">{username}</span>
         <ChevronDown
           className="hidden lg:inline w-3.5 h-3.5 text-light-on-surface-variant dark:text-dark-on-surface-variant"
           aria-hidden={true}
@@ -188,10 +197,10 @@ export function Layout({
         <div className="absolute right-0 mt-1.5 w-60 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline shadow-lg p-gutter-xs flex flex-col gap-gutter-xs z-40">
           <div className="px-gutter-sm py-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant">
             <div className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-              admin
+              {username}
             </div>
             <div className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Tailscale · {HOST_INFO.tailscaleIp}
+              Administrateur
             </div>
           </div>
           <button
@@ -220,17 +229,18 @@ export function Layout({
             type="button"
             onClick={() => {
               setUserMenuOpen(false);
-              onResetDemo();
+              onLogout();
             }}
-            className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-left font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high border-t border-light-outline-variant dark:border-dark-outline-variant pt-1.5 mt-0.5"
+            className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-left font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high border-t border-light-outline-variant dark:border-dark-outline-variant pt-1.5 mt-0.5"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden={true} />
-            <span>Réinitialiser la session</span>
+            <span>Se déconnecter</span>
           </button>
         </div>
       )}
     </div>
   );
+
 
   const renderSidebarContent = () => (
     <>
@@ -249,7 +259,7 @@ export function Layout({
                 Sentinel
               </span>
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                {HOST_INFO.os}
+                Administration
               </span>
             </div>
           </button>
@@ -331,10 +341,10 @@ export function Layout({
       <div className="p-gutter-md border-t border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs shrink-0">
         <div className="flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
           <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" aria-hidden={true} />
-          <span className="font-label text-label-sm">Tailscale chiffré · 2FA actif</span>
+          <span className="font-label text-label-sm">Session authentifiée</span>
         </div>
-        <span className="font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          {HOST_INFO.tailscaleIp}
+        <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          {username}
         </span>
       </div>
     </>
@@ -375,7 +385,7 @@ export function Layout({
                 <Server className="w-3.5 h-3.5" aria-hidden={true} />
               </div>
               <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface truncate">
-                {HOST_INFO.hostname}
+                Sentinel
               </span>
             </button>
 
@@ -398,9 +408,6 @@ export function Layout({
 
           <div className="flex items-center justify-between gap-gutter-sm">
             {renderAlertBadge(true)}
-            <span className="font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
-              {HOST_INFO.uptime.replace(/\s+\d+\s+min$/, '')} · {dataAgeSeconds} s
-            </span>
           </div>
         </header>
 
@@ -417,40 +424,13 @@ export function Layout({
             </button>
 
             <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">
-              {HOST_INFO.hostname}
+              Sentinel
             </span>
 
             {renderAlertBadge()}
-
-            <div className="hidden sm:flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant pl-gutter-sm border-l border-light-outline dark:border-dark-outline whitespace-nowrap">
-              <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
-              <span className="font-body text-body-sm">Uptime :</span>
-              <span className="font-mono text-mono-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">
-                {HOST_INFO.uptime}
-              </span>
-            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-gutter-sm">
-            <div className="hidden sm:flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant whitespace-nowrap">
-              <span className="inline-block w-2 h-2 rounded-full bg-success" aria-hidden="true" />
-              <span className="font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Données : il y a {dataAgeSeconds} s
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={onRefresh}
-              aria-label="Actualiser les métriques"
-              className="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change"
-            >
-              <RefreshCw
-                className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-accent' : ''}`}
-                aria-hidden={true}
-              />
-            </button>
-
             <button
               type="button"
               onClick={onToggleTheme}
@@ -482,7 +462,12 @@ export function Layout({
           [
             { id: 'overview' as RouteId, label: 'Accueil', icon: Activity },
             { id: 'docker' as RouteId, label: 'Docker', icon: Boxes },
-            { id: 'alerts' as RouteId, label: `Alertes (${activeAlertCount})`, icon: Bell },
+            {
+              id: 'alerts' as RouteId,
+              label:
+                activeAlertCount !== null ? `Alertes (${activeAlertCount})` : 'Alertes',
+              icon: Bell,
+            },
           ]
         ).map((item) => {
           const Icon = item.icon;

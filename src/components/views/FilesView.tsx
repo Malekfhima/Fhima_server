@@ -1,89 +1,128 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  CheckCircle2,
   Download,
   FileArchive,
   FilePlus,
   FileText,
   Folder,
   FolderPlus,
-  Loader2,
   Lock,
   Search,
   Trash2,
   UploadCloud,
 } from 'lucide-react';
-import { FeedbackState, FileEntry, UploadTransfer } from '../../types/sentinel';
+import { api } from '../../api/client';
+import { FileEntryDto } from '../../api/types';
+import { FeedbackState } from '../../types/sentinel';
 import { ConfirmModal } from '../ConfirmModal';
 import { FeedbackBanner } from '../FeedbackBanner';
+import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
+import { errorMessage, useApiData } from '../../hooks/useApiData';
+import { formatDateTimeFr } from '../../lib/format';
 
-interface FilesViewProps {
-  files: FileEntry[];
-  transfers: UploadTransfer[];
-  feedback: FeedbackState | null;
-  onClearFeedback: () => void;
-  onAddFiles: (fileList: FileList | null, targetDir: string) => void;
-  onCancelTransfer: (transferId: string) => void;
-  onResolveDuplicate: (transferId: string, action: 'replace' | 'keep-both' | 'ignore') => void;
-  onDeleteFile: (file: FileEntry) => void;
-}
+type PendingAction =
+  | { type: 'upload'; files: File[] }
+  | { type: 'mkdir'; name: string }
+  | { type: 'delete'; entry: FileEntryDto }
+  | null;
 
-export function FilesView({
-  files,
-  transfers,
-  feedback,
-  onClearFeedback,
-  onAddFiles,
-  onCancelTransfer,
-  onResolveDuplicate,
-  onDeleteFile,
-}: FilesViewProps) {
-  const [currentPath, setCurrentPath] = useState('/srv/uploads/backups-config');
+export function FilesView() {
+  const [currentPath, setCurrentPath] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [newFolderName, setNewFolderName] = useState('');
   const [isDragging, setIsDragging] = useState(false);
-  const [fileToDelete, setFileToDelete] = useState<FileEntry | null>(null);
+  const [pending, setPending] = useState<PendingAction>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const folderInputRef = useRef<HTMLInputElement>(null);
 
-  const visibleFiles = useMemo(() => {
-    return files.filter((entry) => {
-      if (entry.path !== currentPath) return false;
-      if (searchQuery.trim()) {
-        return entry.name.toLowerCase().includes(searchQuery.toLowerCase());
+  const files = useApiData(() => api.getFiles(currentPath), [currentPath]);
+  const entries = files.data?.data ?? [];
+  const displayPath =
+    typeof files.data?.meta?.path === 'string' ? files.data.meta.path : currentPath || '/';
+  const targetPath = typeof files.data?.meta?.path === 'string' ? files.data.meta.path : currentPath;
+
+  const visible = useMemo(() => {
+    if (!searchQuery.trim()) return entries;
+    const q = searchQuery.toLowerCase();
+    return entries.filter((e) => e.name.toLowerCase().includes(q));
+  }, [entries, searchQuery]);
+
+  const segments = displayPath.split('/').filter(Boolean);
+
+  const reload = () => files.reload();
+
+  const download = async (entry: FileEntryDto) => {
+    setFeedback(null);
+    try {
+      const blob = await api.downloadFile(entry.full_path);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = entry.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      setFeedback({ tone: 'error', message: errorMessage(err) });
+    }
+  };
+
+  const execute = async (action: PendingAction) => {
+    if (!action) return;
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      if (action.type === 'upload') {
+        const saved = await api.uploadFiles(targetPath, action.files);
+        setFeedback({ tone: 'success', message: `${saved.length} fichier(s) envoyé(s).` });
+      } else if (action.type === 'mkdir') {
+        await api.createFolder(targetPath, action.name);
+        setFeedback({ tone: 'success', message: `Dossier « ${action.name} » créé.` });
+        setNewFolderName('');
+      } else {
+        await api.deleteFile(action.entry.full_path);
+        setFeedback({ tone: 'success', message: `« ${action.entry.name} » supprimé.` });
       }
-      return true;
-    });
-  }, [files, currentPath, searchQuery]);
-
-  const activeTransfers = transfers.filter(
-    (t) => t.status === 'uploading' || t.status === 'duplicate' || t.status === 'done'
-  );
-  const uploadingCount = activeTransfers.filter((t) => t.status === 'uploading').length;
-  const dupCount = activeTransfers.filter((t) => t.status === 'duplicate').length;
-
-  const segments = currentPath.replace('/srv/uploads', '').split('/').filter(Boolean);
-
-  const handleDownload = (entry: FileEntry) => {
-    const content =
-      entry.contentPreview ??
-      `Fichier Sentinel Ubuntu : ${entry.path}/${entry.name}\nTaille : ${entry.sizeLabel}\nDroits : ${entry.permissions}\n`;
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = entry.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+      reload();
+    } catch (err: unknown) {
+      setFeedback({ tone: 'error', message: errorMessage(err) });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-    onAddFiles(e.dataTransfer.files, currentPath);
+  const stageFiles = (list: FileList | null) => {
+    if (!list || list.length === 0) return;
+    const filesArray = Array.from(list);
+    setPending({ type: 'upload', files: filesArray });
   };
+
+  const modalTitle =
+    pending?.type === 'upload'
+      ? 'Envoyer des fichiers ?'
+      : pending?.type === 'mkdir'
+        ? 'Créer un dossier ?'
+        : pending?.type === 'delete'
+          ? 'Supprimer cet élément ?'
+          : '';
+  const modalTarget =
+    pending?.type === 'upload'
+      ? `${targetPath || '/'} · ${pending.files.map((f) => f.name).join(', ')}`
+      : pending?.type === 'mkdir'
+        ? `${targetPath || '/'}/${pending.name}`
+        : pending?.type === 'delete'
+          ? pending.entry.full_path
+          : '';
+  const modalConsequence =
+    pending?.type === 'upload'
+      ? 'Conséquence : les fichiers sont écrits dans le dossier courant. Un nom déjà présent provoque une erreur. L’envoi est inscrit au journal d’audit.'
+      : pending?.type === 'mkdir'
+        ? 'Conséquence : un nouveau dossier est créé dans le dossier courant. L’action est inscrite au journal d’audit.'
+        : pending?.type === 'delete'
+          ? `Conséquence : suppression définitive de « ${pending.entry.name} ». L’action est inscrite au journal d’audit.`
+          : '';
 
   return (
     <>
@@ -93,242 +132,115 @@ export function FilesView({
             Fichiers
           </h1>
           <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Explorateur strictement confiné à <span className="font-mono">/srv/uploads</span>.
-            Chaque envoi et suppression est inscrit au journal d&apos;audit.
+            Explorateur confiné au dossier <span className="font-mono">UPLOADS_ROOT</span>. Chaque envoi et
+            suppression est inscrit au journal d&apos;audit.
           </p>
         </div>
         <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
           <Lock className="w-3.5 h-3.5 text-success" aria-hidden="true" />
-          <span className="sm:hidden">noexec</span>
-          <span className="hidden sm:inline">Montage noexec · aucune exécution</span>
+          <span>GET /api/v1/files</span>
         </span>
       </div>
 
-      <FeedbackBanner feedback={feedback} onClose={onClearFeedback} />
+      <FeedbackBanner feedback={feedback} onClose={() => setFeedback(null)} />
 
-      {/* Zone de dépôt + File d'envoi */}
-      <section aria-label="Envoi de fichiers et dossiers" className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
         <div
           onDragOver={(e) => {
             e.preventDefault();
             setIsDragging(true);
           }}
           onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
-          className={`p-gutter-md lg:p-gutter-lg rounded border border-dashed flex flex-col lg:items-center lg:justify-center lg:text-center items-stretch text-left gap-gutter-sm lg:gap-gutter-md transition-colors duration-state-change ${
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            stageFiles(e.dataTransfer.files);
+          }}
+          className={`p-gutter-md lg:p-gutter-lg rounded border border-dashed flex flex-col gap-gutter-sm transition-colors duration-state-change ${
             isDragging
               ? 'bg-light-primary-container/40 dark:bg-dark-primary-container/40 border-accent'
               : 'bg-light-surface-container dark:bg-dark-surface-container border-light-outline dark:border-dark-outline'
           }`}
         >
-          <span className="lg:hidden font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {currentPath}
+          <div className="flex items-center gap-gutter-sm">
+            <UploadCloud className="w-5 h-5 text-accent" aria-hidden="true" />
+            <span className="font-title text-title-sm">Envoyer des fichiers</span>
+          </div>
+          <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant break-all">
+            Destination : <span className="font-mono">{targetPath || '/'}</span>
           </span>
-          <div className="hidden lg:flex w-10 h-10 rounded bg-light-primary-container dark:bg-dark-primary-container border border-accent/40 items-center justify-center text-accent">
-            <UploadCloud className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div className="hidden lg:flex flex-col gap-gutter-xs">
-            <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-              Glissez des fichiers ou dossiers ici
-            </span>
-            <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Destination : <span className="font-mono">{currentPath}</span> · Max 2 Go par fichier
-            </span>
-          </div>
           <input
             ref={fileInputRef}
             type="file"
             multiple
             className="hidden"
             onChange={(e) => {
-              onAddFiles(e.target.files, currentPath);
+              stageFiles(e.target.files);
               e.target.value = '';
             }}
           />
-          <input
-            ref={folderInputRef}
-            type="file"
-            multiple
-            webkitdirectory=""
-            className="hidden"
-            onChange={(e) => {
-              onAddFiles(e.target.files, currentPath);
-              e.target.value = '';
-            }}
-          />
-          <div className="grid grid-cols-2 lg:flex lg:flex-wrap items-center justify-center gap-gutter-sm w-full">
+          <div>
             <button
               type="button"
+              disabled={submitting}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm lg:px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 whitespace-nowrap"
+              className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 disabled:opacity-40"
             >
               <FilePlus className="w-4 h-4" aria-hidden="true" />
-              <span className="sm:hidden">Fichiers</span>
-              <span className="hidden sm:inline">Sélectionner des fichiers</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => folderInputRef.current?.click()}
-              className="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm lg:px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap"
-            >
-              <FolderPlus className="w-4 h-4" aria-hidden="true" />
-              <span className="sm:hidden">Dossier</span>
-              <span className="hidden sm:inline">Sélectionner un dossier</span>
+              <span>Sélectionner des fichiers</span>
             </button>
           </div>
         </div>
 
-        {/* File d'envoi */}
         <div className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-sm">
-          <header className="flex items-center justify-between gap-gutter-sm pb-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant">
-            <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-              Transferts en cours ({activeTransfers.length})
-            </span>
-            <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {uploadingCount} actif{uploadingCount > 1 ? 's' : ''} · {dupCount} doublon
-              {dupCount > 1 ? 's' : ''}
-            </span>
-          </header>
-
-          {activeTransfers.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center py-gutter-lg font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Aucun transfert actif dans la file d&apos;envoi.
-            </div>
-          ) : (
-            <div className="flex flex-col gap-gutter-sm max-h-56 overflow-y-auto">
-              {activeTransfers.map((tr) => {
-                if (tr.status === 'uploading') {
-                  return (
-                    <div
-                      key={tr.id}
-                      className="p-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-xs"
-                    >
-                      <div className="flex items-center justify-between gap-gutter-sm">
-                        <div className="flex items-center gap-gutter-xs min-w-0">
-                          <Loader2 className="w-3.5 h-3.5 text-accent shrink-0 animate-spin" aria-hidden="true" />
-                          <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate">
-                            {tr.name}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-gutter-sm shrink-0">
-                          <span className="font-mono text-mono-sm tabular-nums text-accent">
-                            {tr.progress} % · {tr.sizeLabel}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => onCancelTransfer(tr.id)}
-                            className="px-gutter-xs py-0.5 rounded border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-danger font-label text-label-sm"
-                          >
-                            Annuler
-                          </button>
-                        </div>
-                      </div>
-                      <div className="w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
-                        <div
-                          className="h-full bg-accent rounded-full transition-all duration-300"
-                          style={{ width: `${tr.progress}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                }
-
-                if (tr.status === 'duplicate') {
-                  return (
-                    <div
-                      key={tr.id}
-                      className="p-gutter-sm rounded bg-light-warning-container dark:bg-dark-warning-container border border-warning/50 text-light-on-warning-container dark:text-dark-on-warning-container flex flex-col gap-gutter-xs"
-                    >
-                      <div className="flex items-center justify-between gap-gutter-sm">
-                        <div className="flex items-center gap-gutter-xs min-w-0">
-                          <AlertTriangle className="w-3.5 h-3.5 text-warning shrink-0" aria-hidden="true" />
-                          <span className="font-mono text-mono-sm truncate">{tr.name}</span>
-                        </div>
-                        <span className="font-label text-label-sm shrink-0">Doublon détecté</span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-gutter-xs">
-                        <button
-                          type="button"
-                          onClick={() => onResolveDuplicate(tr.id, 'replace')}
-                          className="px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-                        >
-                          Remplacer
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onResolveDuplicate(tr.id, 'keep-both')}
-                          className="px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-                        >
-                          Conserver les deux
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onResolveDuplicate(tr.id, 'ignore')}
-                          className="px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm"
-                        >
-                          Ignorer
-                        </button>
-                      </div>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div
-                    key={tr.id}
-                    className="p-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm"
-                  >
-                    <div className="flex items-center gap-gutter-xs min-w-0">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" aria-hidden="true" />
-                      <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate">
-                        {tr.name}
-                      </span>
-                    </div>
-                    <span className="font-label text-label-sm text-success shrink-0">
-                      {tr.note ?? 'Envoyé · audité'}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <span className="font-title text-title-sm">Créer un dossier</span>
+          <div className="flex flex-col gap-gutter-xs">
+            <label htmlFor="folder-name" className="font-label text-label-sm">
+              Nom du dossier (lettres, chiffres, point, tiret, underscore)
+            </label>
+            <input
+              id="folder-name"
+              type="text"
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              maxLength={64}
+              className="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-mono text-mono-sm"
+            />
+          </div>
+          <div>
+            <button
+              type="button"
+              disabled={submitting || newFolderName.trim() === ''}
+              onClick={() => setPending({ type: 'mkdir', name: newFolderName.trim() })}
+              className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline font-label text-label-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high disabled:opacity-40"
+            >
+              <FolderPlus className="w-4 h-4" aria-hidden="true" />
+              <span>Créer le dossier</span>
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* Explorateur */}
-      <section
-        aria-label="Contenu du répertoire"
-        className="rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline overflow-hidden"
-      >
+      <section className="rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline overflow-hidden">
         <div className="p-gutter-md border-b border-light-outline dark:border-dark-outline flex flex-wrap items-center justify-between gap-gutter-md">
           <nav aria-label="Chemin courant" className="flex flex-wrap items-center gap-gutter-xs font-mono text-mono-md">
             <button
               type="button"
-              onClick={() => setCurrentPath('/srv/uploads')}
-              className={
-                segments.length === 0
-                  ? 'text-light-on-surface dark:text-dark-on-surface'
-                  : 'text-accent hover:underline'
-              }
+              onClick={() => setCurrentPath('')}
+              className={segments.length === 0 ? 'text-light-on-surface dark:text-dark-on-surface' : 'text-accent hover:underline'}
             >
-              /srv/uploads
+              Racine
             </button>
             {segments.map((seg, i) => {
-              const target = `/srv/uploads/${segments.slice(0, i + 1).join('/')}`;
+              const target = `/${segments.slice(0, i + 1).join('/')}`;
               const isLast = i === segments.length - 1;
               return (
                 <React.Fragment key={target}>
-                  <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    /
-                  </span>
+                  <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">/</span>
                   {isLast ? (
                     <span className="text-light-on-surface dark:text-dark-on-surface">{seg}</span>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => setCurrentPath(target)}
-                      className="text-accent hover:underline"
-                    >
+                    <button type="button" onClick={() => setCurrentPath(target)} className="text-accent hover:underline">
                       {seg}
                     </button>
                   )}
@@ -352,212 +264,108 @@ export function FilesView({
           </div>
         </div>
 
-        {/* Liste mobile (390 px) */}
-        <div className="md:hidden p-gutter-sm flex flex-col gap-gutter-sm">
-          {visibleFiles.length === 0 ? (
-            <div className="py-gutter-lg text-center font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Aucun fichier trouvé dans ce répertoire.
-            </div>
+        <div className="p-gutter-sm lg:p-gutter-md">
+          {files.loading ? (
+            <LoadingState label="Chargement du dossier…" />
+          ) : files.error ? (
+            <ErrorState message={files.error} onRetry={reload} />
+          ) : entries.length === 0 ? (
+            <EmptyState message="Ce dossier est vide." />
+          ) : visible.length === 0 ? (
+            <EmptyState message="Aucun élément ne correspond au filtre." />
           ) : (
-            visibleFiles.map((entry) => (
-              <div
-                key={entry.id}
-                className="p-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex items-center justify-between gap-gutter-sm"
-              >
-                <div className="flex items-center gap-gutter-sm min-w-0">
-                  {entry.isFolder ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCurrentPath(`${currentPath}/${entry.name.replace(/\/$/, '')}`)
-                      }
-                      className="flex items-center gap-gutter-sm min-w-0 text-left font-mono text-mono-sm text-accent"
-                    >
-                      <Folder className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span className="flex flex-col min-w-0">
-                        <span className="truncate">{entry.name}</span>
-                        <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                          Dossier
-                        </span>
-                      </span>
-                    </button>
-                  ) : (
-                    <div className="flex items-center gap-gutter-sm min-w-0">
-                      {entry.kind === 'archive' ? (
-                        <FileArchive
-                          className="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <FileText
-                          className="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <div className="flex flex-col min-w-0">
-                        <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate">
-                          {entry.name}
-                        </span>
-                        <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                          {entry.sizeLabel} · {entry.permissions}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-                {!entry.isFolder && (
-                  <div className="flex items-center gap-gutter-xs shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleDownload(entry)}
-                      aria-label={`Télécharger ${entry.name}`}
-                      className="p-1.5 rounded border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface"
-                    >
-                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFileToDelete(entry)}
-                      aria-label={`Supprimer ${entry.name}`}
-                      className="p-1.5 rounded border border-light-outline dark:border-dark-outline text-danger"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low">
-                <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Nom
-                </th>
-                <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Taille
-                </th>
-                <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Droits
-                </th>
-                <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Modifié
-                </th>
-                <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-right">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-              {visibleFiles.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="px-gutter-md py-gutter-lg text-center font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                  >
-                    Aucun fichier trouvé dans ce répertoire.
-                  </td>
-                </tr>
-              ) : (
-                visibleFiles.map((entry) => (
-                  <tr
-                    key={entry.id}
-                    className="hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change"
-                  >
-                    <td className="px-gutter-md py-gutter-sm whitespace-nowrap">
-                      {entry.isFolder ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCurrentPath(`${currentPath}/${entry.name.replace(/\/$/, '')}`)
-                          }
-                          className="flex items-center gap-gutter-sm font-mono text-mono-sm text-accent hover:underline"
-                        >
-                          <Folder className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          <span>{entry.name}</span>
-                        </button>
-                      ) : (
-                        <div className="flex items-center gap-gutter-sm font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">
-                          {entry.kind === 'archive' ? (
-                            <FileArchive
-                              className="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <FileText
-                              className="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span>{entry.name}</span>
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
-                      {entry.sizeLabel}
-                    </td>
-                    <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
-                      {entry.permissions}
-                    </td>
-                    <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
-                      {entry.modified}
-                    </td>
-                    <td className="px-gutter-md py-gutter-sm text-right whitespace-nowrap">
-                      {entry.isFolder ? (
-                        <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                          —
-                        </span>
-                      ) : (
-                        <div className="inline-flex items-center gap-gutter-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low">
+                    <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nom</th>
+                    <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Taille</th>
+                    <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Droits</th>
+                    <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Modifié</th>
+                    <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                  {visible.map((entry) => (
+                    <tr key={entry.id} className="hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
+                      <td className="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        {entry.is_folder ? (
                           <button
                             type="button"
-                            onClick={() => handleDownload(entry)}
-                            aria-label={`Télécharger ${entry.name}`}
-                            className="p-1.5 rounded border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
+                            onClick={() => setCurrentPath(entry.full_path)}
+                            className="flex items-center gap-gutter-sm font-mono text-mono-sm text-accent hover:underline"
                           >
-                            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                            <Folder className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>
+                              {entry.name}
+                              {typeof entry.item_count === 'number' ? ` (${entry.item_count})` : ''}
+                            </span>
                           </button>
+                        ) : (
+                          <div className="flex items-center gap-gutter-sm font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">
+                            {entry.kind === 'archive' ? (
+                              <FileArchive className="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-hidden="true" />
+                            ) : (
+                              <FileText className="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-hidden="true" />
+                            )}
+                            <span>{entry.name}</span>
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                        {entry.is_folder ? '—' : entry.size_label}
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                        {entry.permissions}
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                        {formatDateTimeFr(entry.modified)}
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-gutter-xs">
+                          {!entry.is_folder && (
+                            <button
+                              type="button"
+                              onClick={() => void download(entry)}
+                              aria-label={`Télécharger ${entry.name}`}
+                              className="p-1.5 rounded border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
+                            >
+                              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => setFileToDelete(entry)}
+                            onClick={() => setPending({ type: 'delete', entry })}
                             aria-label={`Supprimer ${entry.name}`}
                             className="p-1.5 rounded border border-light-outline dark:border-dark-outline text-danger hover:bg-light-error-container dark:hover:bg-dark-error-container"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                         </div>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </section>
 
       <ConfirmModal
-        open={fileToDelete !== null}
+        open={pending !== null}
         icon={<Trash2 className="w-5 h-5 text-danger shrink-0" aria-hidden="true" />}
-        title="Supprimer ce fichier ?"
-        target={fileToDelete ? `${fileToDelete.path}/${fileToDelete.name}` : ''}
-        consequence={
-          fileToDelete
-            ? `Conséquence : suppression définitive du disque (${fileToDelete.sizeLabel} libérés). Cette action est enregistrée dans le journal d'audit.`
-            : ''
-        }
-        confirmLabel="Supprimer définitivement"
-        tone="danger"
+        title={modalTitle}
+        target={modalTarget}
+        consequence={modalConsequence}
+        confirmLabel={submitting ? 'Traitement…' : 'Confirmer'}
+        tone={pending?.type === 'delete' ? 'danger' : 'primary'}
         onConfirm={() => {
-          if (fileToDelete) {
-            onDeleteFile(fileToDelete);
-            setFileToDelete(null);
-          }
+          const action = pending;
+          setPending(null);
+          void execute(action);
         }}
-        onClose={() => setFileToDelete(null)}
+        onClose={() => setPending(null)}
       />
     </>
   );

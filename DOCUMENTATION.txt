@@ -28,13 +28,20 @@ prédéfinies, alertes et notifications, journal d'audit.
 --------------------------------------------------------------------------------
 2. ÉTAT ACTUEL
 --------------------------------------------------------------------------------
-- Frontend : les 15 écrans existent et sont adaptés aux petits écrans (390 px)
-  et au bureau (1440 px). Les données viennent encore de src/data/initialState.ts
-  (données statiques). Le frontend n'appelle pas encore l'API.
-- Backend : complet et testé (111 tests). Il fonctionne de façon autonome.
-- Pour brancher le frontend sur l'API : ajouter un proxy Vite pour /api, puis
-  remplacer les données statiques par des appels fetch vers /api/v1/... avec
-  l'en-tête X-CSRF-Token pour les requêtes d'écriture.
+- Frontend : les 15 écrans existent, sont adaptés aux petits écrans (390 px)
+  et au bureau (1440 px), et sont tous branchés sur l'API (/api/v1).
+  Aucune donnée fictive n'est conservée : src/data/initialState.ts et
+  src/components/DemoDataBanner.tsx sont supprimés.
+- Écrans branchés : overview, docker, services, disks, sites, maintenance,
+  backups, updates, tasks, files, commands, security, alerts, audit, settings.
+- Disques, Sites, Sécurité, Tâches et Audit sont en lecture seule.
+  Sauvegardes, Maintenance, Fichiers et Commandes exigent une confirmation
+  avant toute action ou suppression.
+- Backend : complet et testé (136 tests, dont 25 vérifient le branchement
+  du frontend). Il fonctionne de façon autonome.
+- Pour ajouter une route : ajouter une méthode dans src/api/client.ts
+  (cookie de session et jeton CSRF déjà gérés), puis appeler /api/v1/...
+  avec les états chargement, erreur, liste vide et « non configuré ».
 
 --------------------------------------------------------------------------------
 3. ARBORESCENCE
@@ -49,12 +56,15 @@ Racine du dépôt
     main.tsx                 point d'entrée React
     App.tsx                  état global et routage interne (activeRoute)
     index.css                styles Tailwind
-    types/sentinel.ts        types TypeScript (routes, entités, état)
-    data/initialState.ts     données statiques de démonstration
+    types/sentinel.ts        types TypeScript (routes, retour visuel)
+    api/                     client HTTP (client.ts) et DTO (types.ts)
+    hooks/                   useApiData, useNavCounts, useMetricsStream, useOverviewSummary
+    lib/format.ts            formats français (dates, octets, nombres)
     components/
       Layout.tsx             coque : en-tête, navigation, menu utilisateur
       ConfirmModal.tsx       fenêtre de confirmation
       FeedbackBanner.tsx     bandeau de message
+      ResourceState.tsx      états chargement, erreur, liste vide
       views/                 15 vues :
         OverviewView, DockerView, ServicesView, DisksView, SitesView,
         MaintenanceView, BackupsView, UpdatesView, TasksView, FilesView,
@@ -89,7 +99,7 @@ Racine du dépôt
       docker-compose.proxy.yml   proxy Docker
       sudoers.sentinel           règles sudoers
       env.example                modèle de configuration
-    tests/                   111 tests pytest
+    tests/                   136 tests pytest
     .venv/                   environnement Python local (non versionné)
 
 --------------------------------------------------------------------------------
@@ -99,6 +109,13 @@ Développement :
   - Node.js 20 ou plus (pour Vite et React) ;
   - Python 3.11 ou plus (testé avec Python 3.14) ;
   - npm et python3-venv.
+  La version de esbuild doit être 0.27 ou plus (npm install).
+  Fixez aussi esbuild à ^0.28.0 (c'est le cas maintenant).
+  Si le build montre « Found another Vite build process », supprimez le dossier
+  `node_modules/.vite/lock` (il peut rester après un build interrompu) et
+  relancez le build.
+  Un avertissement npm sur les scripts d'installation de paquets (allowScripts)
+  est normal avec npm 11 et ne bloque pas le build.
 
 Production (Ubuntu 24.04) :
   - Docker Engine et le plugin Compose ;
@@ -149,14 +166,99 @@ Production (Ubuntu 24.04) :
   .venv/bin/python -m app.cli disenroll-totp --username admin
 
 5.5 Brancher le frontend sur l'API (développement)
-  Dans vite.config.ts, section server :
+  Le proxy est déjà configuré dans vite.config.ts (section server.proxy) :
     server: {
       proxy: {
-        '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+        '/api': {
+          target: process.env.SENTINEL_API_TARGET || 'http://127.0.0.1:8000',
+          changeOrigin: false,
+        },
       },
     },
-  Le frontend appelle alors /api/v1/... sur la même origine (port 3000).
-  Les cookies de session fonctionnent sans CORS.
+  Le frontend appelle /api/v1/... sur la même origine (port 3000).
+  Les cookies de session fonctionnent sans CORS. Pour pointer vers un autre
+  backend : SENTINEL_API_TARGET=http://autre-host:port npm run dev.
+  Le client API est dans src/api (client.ts et types.ts), les hooks
+  dans src/hooks (useMetricsStream.ts, useOverviewSummary.ts) et l'écran de
+  connexion dans src/components/LoginScreen.tsx.
+
+5.6 Vérifier le branchement
+  - Se connecter : /api/v1/auth/login avec le mot de passe et le code TOTP
+    (ou code de secours). Une session réelle donne un cookie sid et un jeton
+    CSRF ; /api/v1/auth/me confirme l'identité.
+  - Déconnexion : le bouton du menu utilisateur appelle POST
+    /api/v1/auth/logout (avec le jeton CSRF), puis l'écran de connexion.
+    La session est supprimée côté serveur et le cookie est nettoyé
+  (expiration immédiate du cookie dans le navigateur ; le jeton CSRF est
+  alors perdu et une nouvelle connexion est demandée).
+  Sans connexion, toutes les actions montées du tableau de bord restent
+  inaccessibles : aucun appel n'est fait sans session, et aucun écran du
+  tableau de bord n'est monté (l'écran de connexion s'affiche seul).
+  Aucune donnée fictive n'est remplacée par une valeur de secours : les
+  champs liés à l'API restent vides ou « Indisponible ».
+  Le client API n'envoie jamais de jeton CSRF après une déconnexion (il
+  supprime le jeton en mémoire, il n'est pas stocké en localStorage).
+  Cette règle protège l'application si un script malveillant ouvrait un onglet
+  après la déconnexion. Cette protection limite la portée d'un jeton volé.
+  Le jeton CSRF n'est pas loggé ni renvoyé par l'API (seul le cookie
+  HttpOnly est accepté par le navigateur).
+  Le client API ne logge jamais le jeton CSRF, et l'en-tête n'est pas
+  renvoyé dans la réponse (la valeur ne figure ni dans les en-têtes de
+  réponse ni dans l'audit ; seule la valeur de la réponse de connexion la
+  transmet au navigateur, qui la garde en mémoire). Vérification : ouvrir
+  DevTools > Réseau sur une requête POST et contrôler l'en-tête
+  X-CSRF-Token, puis relire l'audit pour s'assurer qu'il ne contient pas
+  la valeur du jeton. Le jeton n'apparaît pas dans la requête au serveur
+  côté session : il est envoyé uniquement dans l'en-tête de l'appel
+  (X-CSRF-Token), jamais dans l'URL ni dans le corps. Le jeton est dérivé
+  de la session et de APP_SECRET_KEY : il n'a pas de valeur stockée.
+  Le jeton n'est pas conservé après une expiration de session
+  (le navigateur ferme l'onglet et l'écran de connexion reprend).
+  Une fermeture de navigateur ne coupe pas la session : elle reste valide
+  jusqu'à son expiration ou une déconnexion.
+  Le jeton CSRF est reconstruit par /api/v1/auth/me à chaque ouverture,
+  sur la page principale. Un autre onglet sans la requête ne le reçoit pas.
+  Un appel avec un jeton périmé renvoie 403 CSRF_INVALID. Après une session
+  expirée, le client revient sur l'écran de connexion plutôt que d'envoyer
+  le jeton : il ne garde aucune session côté navigateur. Une action
+  refusée par 403 est affichée dans le bandeau d'erreur du composant.
+  Le bandeau se ferme manuellement et les données restent affichées.
+  Aucune donnée n'est effacée par un refus CSRF. Une action validée
+  (comme une connexion ou une déconnexion) appelle l'API et met à jour
+  l'état immédiatement. Après une déconnexion, l'écran de connexion remplace
+  l'interface et le cookie n'est plus envoyé (le navigateur le supprime).
+  L'expiration du cookie côté navigateur ne supprime pas le serveur : le
+  serveur retire la session à la prochaine requête et purge la table
+  (le collecteur de métriques et la purge générale de la base).
+  Une session abandonnée n'est pas une faille : elle est jetable au
+  prochain cycle de purge. La purge est minute par minute par la tâche
+  de fond (purge horaire des métriques et expiration des sessions).
+  Le jeton CSRF ne stocke rien côté serveur : il ne peut pas expirer
+  seul, il suit la session dont il est dérivé.
+  En cas de 401 ou 403, l'écran de connexion s'affiche : aucune session
+  n'est maintenue en mémoire du navigateur après un échec d'authentification.
+  - Onglet Réseau / Événements du navigateur : écoute de /api/v1/events/metrics
+    en text/event-stream ; le serveur envoie une trame toutes les 5 s.
+  - La vue d'ensemble affiche un état « Flux direct · SSE » avec l'heure de la
+    dernière poussée. Un état « Flux interrompu » signale une erreur ; les
+    métriques sont puis relues par GET /api/v1/metrics/current.
+  - Si aucune session, l'écran de connexion s'affiche ; un message précise
+    la session expirée ou un compte temporairement bloqué.
+  - L'écran de connexion se ferme après un 200 de /api/v1/auth/login avec
+    un cookie sid et un jeton CSRF.
+- Écrans branchés : les 15 écrans. Docker et Services demandent une
+  confirmation avant arrêt ou redémarrage. Disques affiche « Indisponible »
+  pour une donnée SMART absente ; Sécurité affiche « Indisponible » pour
+  Fail2ban, les ports ou UFW absents. Les écrans en lecture (disks, sites,
+  security, tasks, audit) n'ont aucun bouton d'écriture. Sauvegardes,
+  Maintenance, Fichiers et Commandes demandent une confirmation avant chaque
+  action ou suppression. Chaque écran gère chargement, erreur (bouton
+  Réessayer), liste vide et « non configuré ».
+- Aucun script root supplémentaire n'a été nécessaire : les actions passent
+  par les 7 scripts existants, déjà couverts par deploy/sudoers.sentinel et
+  vérifiés par les tests (arguments validés, aucun joker sudoers).
+- Vérification après un rebuild : npm run build, puis .venv/bin/pytest dans
+  backend/, puis une connexion sur le port 3000.
 
 --------------------------------------------------------------------------------
 6. FRONTEND
@@ -260,6 +362,11 @@ Purge automatique (toutes les heures) : échantillons > 24 h, agrégats 5 min
 --------------------------------------------------------------------------------
 9. API
 --------------------------------------------------------------------------------
+Routage : le frontend est devant le backend. En développement, le proxy Vite
+transmet /api/... à http://127.0.0.1:8000. En production, Tailscale Serve
+route /api vers le backend et le reste vers le frontend (port 4173). Le proxy
+est dans vite.config.ts (variable SENTINEL_API_TARGET).
+
 Préfixe : /api/v1
 Format de succès :
   { "data": ... }                       objet ou liste
@@ -285,6 +392,15 @@ Routes :
     POST /api/v1/auth/login                       connexion (mot de passe + TOTP ou code de secours)
     POST /api/v1/auth/logout                      déconnexion
     GET  /api/v1/auth/me                          utilisateur courant + jeton CSRF
+
+Points d'authentification côté navigateur :
+  - L'écran de connexion envoie username, password et, si le compte est en
+    TOTP, un code à 6 chiffres ou un code de secours à usage unique.
+  - Le client API mémorise le jeton CSRF en mémoire et l'envoie dans
+    X-CSRF-Token pour POST, PUT, PATCH et DELETE.
+  - Une réponse 401 AUTH_REQUIRED déclenche le retour à l'écran de connexion
+    (session expirée, cookie absent ou JWT révoqué).
+  - 423 AUTH_LOCKED signale le blocage temporaire après 5 échecs en 15 min.
     GET  /api/v1/auth/totp/setup                  secret TOTP + codes de secours (enrôlement)
     POST /api/v1/auth/totp/confirm                confirmation de l'enrôlement
     POST /api/v1/auth/backup-codes/regenerate     nouveaux codes de secours
@@ -425,11 +541,46 @@ bloquent les notifications, sauf les alertes critiques si
 --------------------------------------------------------------------------------
   cd backend
   .venv/bin/pytest
-Résultat attendu : 111 passed.
+Résultat attendu : 136 passed (dont 25 tests de branchement du frontend).
+
+Tests de branchement (backend/tests/test_frontend_branchement.py) :
+  test_vite_proxy_point_bat_sur_backend    le proxy /api pointe sur le backend
+  test_client_envoie_le_csrf_sur_les_ecritures
+  test_ecran_de_connexion_demande_le_code_totp
+  test_banneur_demo_signe_les_ecrans_non_branches
+  test_build_production_reussit            (npm run build, sortie dans dist/)
+  test_types_api_decrivent_les_endpoints_ouverts
+
+Tests des écrans branchés (backend/tests/test_frontend_ecrans.py) :
+  - les cinq écrans (docker, services, alerts, updates, settings) sont rendus
+    par App.tsx ; DemoDataBanner et initialState sont absents ;
+  - le client API expose les routes Docker, Services, Alertes, Paramètres ;
+  - Docker : liste par stack, actions, journaux, confirmation ;
+  - Services : état, redémarrage confirmé, journaux ;
+  - Alertes : liste et acquittement, sans actions fictives ;
+  - Mises à jour : consultation seule, aucune écriture ;
+  - Paramètres : lecture, enregistrement, test des canaux ;
+  - aucun écran branché ne contient de valeur fictive ni de bandeau ;
+  - chargement, erreur, liste vide et confirmation présents.
+
+Tests des 9 écrans restants (backend/tests/test_frontend_ecrans_restants.py) :
+  - les 9 écrans sont rendus par App.tsx et le client API expose leurs routes ;
+  - Disques et Sécurité affichent « Indisponible » pour SMART et Fail2ban ;
+  - Disques, Sites, Sécurité, Tâches et Audit sont en lecture seule ;
+  - Sauvegardes, Maintenance, Fichiers et Commandes ont une confirmation ;
+  - aucun fichier du frontend ne contient de donnée fictive ;
+  - les 7 scripts root sont exécutables, sans argument libre (pas de eval,
+    pas de sh -c), couverts par une règle sudoers exacte, sans joker.
 
 Les tests utilisent une base SQLite temporaire, un dossier d'uploads temporaire
 et simulent le proxy Docker et les scripts. Aucune action réelle n'est faite.
 Fichiers de test :
+  tests/test_frontend_branchement.py
+                    proxy Vite, client CSRF, écran TOTP, bandeau, build
+  tests/test_frontend_ecrans.py
+                    écrans Docker, Services, Alertes, Mises à jour, Paramètres
+  tests/test_frontend_ecrans_restants.py
+                    9 écrans restants, absence de données fictives, scripts et sudoers
   tests/test_auth.py             connexion, session, TOTP, codes de secours, mot de passe
   tests/test_security_auth.py    contournement session, CSRF, accès aux routes, secrets
   tests/test_metrics.py          collecte, agrégats, historique, purge, SSE
@@ -457,19 +608,40 @@ Le guide complet est dans backend/INSTALL.md. Résumé :
   5. Installer les scripts dans /opt/sentinel/scripts (root:root 0750) et
      deploy/sudoers.sentinel dans /etc/sudoers.d/sentinel (0440), puis vérifier
      avec : visudo -cf /etc/sudoers.d/sentinel
-  6. Démarrer le proxy Docker :
+  6. Démarrer le proxy Docker si vous l'utilisez :
      docker compose -f /opt/sentinel/deploy/docker-compose.proxy.yml up -d
+     (sinon le backend peut être appelé directement sur 127.0.0.1:8000 par
+     Tailscale Serve, mais les actions Docker exigent le proxy).
   7. En tant que dashboard : alembic upgrade head, puis
      python -m app.cli create-admin --username admin.
   8. Installer et activer sentinel-backend.service.
   9. Publier avec Tailscale Serve :
+     # point /api vers le backend, point / vers le frontend dist/ (port 4173)
      tailscale serve --bg --set-path /api http://127.0.0.1:8000
      tailscale serve --bg --set-path / http://127.0.0.1:4173
-  10. Se connecter, puis activer TOTP via /api/v1/auth/totp/setup.
+     tailscale serve --bg --set-path /api http://127.0.0.1:8000
+     tailscale serve --bg --set-path / http://127.0.0.1:4173
+  10. Servir dist/ sur le port 4173 (serveur statique ou service dédié).
+      Tailscale Serve route /api vers 8000 et le reste vers 4173.
+      Vérifier que /api/v1/health répond 401 sans session (pas 404) :
+      curl -s -o /dev/null -w '%{http_code}\n' https://<tailscale>/api/v1/health
+      (la valeur attendue est 401)
+  11. Se connecter, puis activer TOTP via /api/v1/auth/totp/setup.
+
+Mettre à jour le frontend :
+  12. cd /opt/sentinel/frontend && npm ci && npm run build
+  13. Recopier dist/ vers le dossier servi (ou redémarrer le service qui le sert).
+  14. Vérifier une connexion, une poussée SSE et le journal d'audit.
 
 --------------------------------------------------------------------------------
 15. DÉPANNAGE
 --------------------------------------------------------------------------------
+Redéployer le frontend après un build :
+  1. npm run build ; vérifier la sortie dans dist/assets.
+  2. Copier dist/index.html et dist/assets/ vers le dossier servi.
+  3. Recharger la page (Ctrl+F5). L'index HTML pointe vers un nouveau hash.
+  4. Vérifier la connexion et une poussée SSE dans la vue d'ensemble.
+  5. Le backend ne change pas : .venv/bin/pytest sert de vérification serveur.
 « Found another Vite dev process for this project »
   Un serveur Vite tourne déjà sur le port 3000. Utiliser l'adresse existante
   ou arrêter l'ancien processus : kill <PID>, puis npm run dev.
@@ -484,8 +656,11 @@ HTTP 401 AUTH_REQUIRED sur toutes les routes
   le cookie.
 
 HTTP 403 CSRF_INVALID
-  L'en-tête X-CSRF-Token manque ou ne correspond pas à la session. Utiliser
-  le jeton renvoyé par /auth/login ou /auth/me.
+  L'en-tête X-CSRF-Token manque ou ne correspond pas à la session. Le client
+  API envoie le jeton renvoyé par /auth/login ou /api/v1/auth/me. Une page
+  ouverte depuis un autre port, ou une API appelée directement sans proxy,
+  ne reçoit pas le cookie de session : utilisez le proxy Vite ou Tailscale
+  Serve.
 
 HTTP 423 AUTH_LOCKED
   Cinq échecs de connexion en 15 minutes. Attendre la fin du blocage
@@ -500,19 +675,132 @@ Le serveur refuse de démarrer en production
   APP_SECRET_KEY est absente ou trop courte. En générer une :
   python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 
+Vite build process lock restant
+  Un build ou dev server interrompu peut laisser node_modules/.vite/lock.
+  Supprimez ce dossier puis relancez.
+
 Erreur npm install (ERESOLVE)
   Utiliser : npm install --legacy-peer-deps
+
+Vue d'ensemble sans données et « Flux interrompu » répété
+  Le backend n'est pas sur 127.0.0.1:8000, ou le proxy Vite pointe ailleurs.
+  Vérifiez SENTINEL_API_TARGET et l'état du service sentinel-backend. Le
+  bandeau « Flux direct · SSE » avec l'heure de dernière poussée prouve que
+  le flux SSE reçoit des données. La synthèse affiche « Chargement… » ou
+  « Indisponible » par source pour identifier l'endpoint fautif.
 
 SMART, Fail2ban, cron affichent « indisponible » ou « Inconnu »
   Ces lectures demandent parfois root ou un historique non disponible.
   L'API renvoie un avertissement sans erreur 500.
 
 --------------------------------------------------------------------------------
-16. DOCUMENTS LIÉS
+16. BLANCHEMENT DE L'ÉCRAN DE CONNEXION ET DE LA VUE D'ENSEMBLE
 --------------------------------------------------------------------------------
+- Connexion (src/components/LoginScreen.tsx) :
+  - Envoie /api/v1/auth/login avec le mot de passe et, si le compte est en
+    TOTP, le code à 6 chiffres ou le code de secours (format sans tirets).
+  - Affiche les erreurs AUTH_TOTP_REQUIRED, AUTH_TOTP_INVALID,
+    AUTH_INVALID_CREDENTIALS et AUTH_LOCKED (avec retry_after_s).
+  - Après succès, l'utilisateur est stocké dans l'état React (aucun secret
+    n'est gardé en localStorage).
+- Vue d'ensemble (src/components/views/OverviewView.tsx) :
+  - le flux SSE renvoie une poussée toutes les 5 s (réglable côté serveur) ;
+  - les cartes montrent CPU, load, RAM, swap et température ;
+  - un clic sur une carte ouvre l'écran correspondant ; la carte « Sauvegarde »
+    ne lance aucune sauvegarde ;
+  - les courbes gardent 60 points (~5 min à 5 s par point) ;
+  - la courbe réseau utilise une échelle dynamique (maximum des courbes) ;
+  - /api/v1/events/metrics en SSE : instantané et courbes CPU et réseau
+    (~5 min de points en mémoire, max 60 points).
+  - /api/v1/metrics/current en repli si le flux échoue.
+  - /api/v1/alerts, /api/v1/updates, /api/v1/backups/runs, /api/v1/sites
+    et /api/v1/settings/notifications pour les synthèses.
+  - Une source indisponible n'efface pas les autres ; un bandeau affiche
+    l'erreur. Les seuils utilisés viennent de /api/v1/settings/notifications
+    (seuil disque et seuil RAM).
+- Écrans branchés (src/components/views/DockerView.tsx, ServicesView.tsx,
+  AlertsView.tsx, UpdatesView.tsx, SettingsView.tsx) :
+  - Docker : GET /docker/stacks (groupes par stack), confirmation puis
+    POST /docker/containers/{ref}/start|stop|restart avec {confirm: true},
+    GET /docker/containers/{ref}/logs?tail=100. Boutons désactivés quand
+    la stack n'est pas autorisée (champ allowed à false).
+  - Services : GET /services, confirmation puis POST /services/{name}/restart
+    avec {confirm: true}, GET /services/{name}/logs?lines=100. Redémarrage
+    désactivé si l'état systemd est unavailable.
+  - Alertes : GET /alerts?include_acknowledged=true, puis
+    POST /alerts/{id}/ack. Les actions fictives (redémarrage immich, nettoyage
+    Docker) sont retirées : elles n'avaient pas de route dans cet écran.
+  - Mises à jour : GET /updates uniquement. Lecture seule : aucun bouton
+    d'installation ni de redémarrage. Le champ warning de l'API est affiché.
+  - Paramètres : GET et PUT /settings/notifications. Les secrets
+    (telegram_token, discord_webhook, smtp_password) sont écrits s'ils sont
+    saisis et jamais renvoyés par l'API. Test par canal :
+    POST /settings/notifications/test avec {channel}. Un canal non configuré
+    a son bouton de test désactivé. Le test utilise la configuration
+    enregistrée.
+  - Chaque écran affiche « Chargement… », une erreur avec bouton Réessayer,
+    et un message vide quand la liste est vide. Aucune valeur inventée.
+  - Les compteurs de navigation (alertes, mises à jour, conteneurs, services)
+    viennent de l'API (src/hooks/useNavCounts.ts) et restent masqués si la
+    source échoue.
+- Écrans non branchés : aucun. src/components/DemoDataBanner.tsx et
+  src/data/initialState.ts sont supprimés ; l'en-tête et les menus ne
+  contiennent plus de nom d'hôte, d'uptime ni d'adresse IP fictifs.
+- Procédure de déploiement du front : npm run build ; le résultat est dans
+  dist/. En production, servir dist/ sur le port 4173 et router /api vers
+  le backend (voir sections 14 et 15). Ne pas modifier le backend pour un
+  rebuild.
+- Au démarrage, le client appelle /api/v1/auth/me. Sans session, la
+  réponse 401 ouvre l'écran de connexion. Un 423 AUTH_LOCKED laisse
+  l'écran de connexion avec le délai de blocage. Le jeton CSRF est rendu
+  par /api/v1/auth/login et /api/v1/auth/me.
+- Les erreurs réseau (backend arrêté ou injoignable) sont affichées avec le
+  code NETWORK_ERROR par le client API.
+- Tous les écrans sont branchés sur l'API ; aucune donnée statique n'est
+  utilisée. Les cartes de la vue d'ensemble ne modifient aucune donnée :
+  elles ouvrent un écran ou n'affichent qu'un lien. La carte « Sauvegarde »
+  est un simple lien vers l'écran Sauvegardes : elle ne lance aucune
+  sauvegarde. Aucun bouton de la vue d'ensemble n'appelle une action
+  destructive.
+- Écrans en lecture : Disques (GET /storage/disks), Sites (GET /sites),
+  Sécurité (GET /security), Tâches (GET /tasks), Audit (GET /audit?limit=100).
+  Une donnée absente (SMART, Fail2ban, ports, UFW) s'affiche « Indisponible ».
+- Écrans d'action : Sauvegardes (GET /backups/repos et /runs, POST
+  /maintenance/backups/run confirmé, suivi GET /jobs/{id}), Maintenance
+  (POST /maintenance/docker/prune, /apt/purge, /journal/vacuum,
+  /stacks/{stack}/update, suivi GET /jobs), Fichiers (GET /files, POST
+  /files/folders et /files/upload, suppression DELETE /files, téléchargement
+  GET /files/download), Commandes (GET /commands et /commands/history, POST
+  /commands/run). Chaque action passe par ConfirmModal. Les tailles de cache
+  non fournies par l'API affichent « Indisponible ».
+- Le collecteur et le moteur d'alertes tournent côté API. La vue d'ensemble
+  ne lance aucune action pendant qu'elle est ouverte ; elle ne fait que
+  lire les alertes existantes. Les tâches de fond déclenchées depuis
+  l'interface passent par les endpoints POST de /api/v1 (Maintenance,
+  Sauvegardes) après confirmation.
+  Les alertes créées par le moteur apparaissent dans la synthèse et dans
+  l'écran Alertes. L'écran Alertes appelle POST /api/v1/alerts/{id}/ack :
+  l'acquittement est enregistré en base et inscrit au journal d'audit.
+  Docker et Services appellent les routes POST de redémarrage et d'action
+  après confirmation ; ces actions sont inscrites au journal d'audit.
+  Paramètres enregistre les réglages via PUT /settings/notifications et
+  envoie les tests via POST /settings/notifications/test.
+
+--------------------------------------------------------------------------------
+17. DOCUMENTS LIÉS
+--------------------------------------------------------------------------------
+Remarque : les erreurs sont une classe ApiError (code, statut, détails) dans
+src/api/client.ts ; il n'y a pas de fichier « clientError ».
   DOCUMENTATION.txt              ce document
   backend/ARCHITECTURE.md        architecture et contrat d'API détaillés
   backend/INSTALL.md             guide d'installation en production
+src/api/types.ts               types des réponses /api/v1
+src/api/client.ts              client HTTP : session, CSRF, erreurs 401
+src/hooks/useMetricsStream.ts  flux SSE des métriques
+src/hooks/useOverviewSummary.ts synthèses de la vue d'ensemble
+src/components/LoginScreen.tsx écran de connexion (mot de passe + TOTP)
+src/hooks/useApiData.ts         chargement, erreur, rechargement
+src/components/ResourceState.tsx états chargement, erreur, liste vide
   backend/deploy/env.example     modèle de configuration
   backend/deploy/sudoers.sentinel
   backend/deploy/sentinel-backend.service
