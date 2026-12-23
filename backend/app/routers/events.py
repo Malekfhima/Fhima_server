@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.config import get_settings
 from app.db import get_db, new_session
-from app.deps import AuthContext, require_auth
+from app.deps import AuthContext, require_admin, require_auth
 from app.errors import AppError
 from app.integrations import docker_proxy, systemd
 from app.models import Job
@@ -58,7 +58,7 @@ def logs_stream(
     unit: str | None = Query(default=None, max_length=32),
     container: str | None = Query(default=None, max_length=128),
     tail: int = Query(default=100, ge=0, le=500),
-    _auth: AuthContext = Depends(require_auth),
+    _auth: AuthContext = Depends(require_admin),
 ) -> StreamingResponse:
     if source == "journal":
         if not unit:

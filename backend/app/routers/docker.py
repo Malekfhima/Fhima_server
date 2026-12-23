@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.config import get_settings
 from app.db import get_db
-from app.deps import AuthContext, client_ip, require_auth
+from app.deps import AuthContext, client_ip, require_admin, require_auth
 from app.errors import AppError
 from app.integrations import docker_proxy
 from app.schemas.settings import ConfirmRequest
@@ -125,7 +125,7 @@ def container_action(
     action: str,
     request: Request,
     payload: ConfirmRequest | None = None,
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     username = auth.user.username
@@ -176,7 +176,7 @@ def container_action(
 def container_logs(
     ref: str,
     tail: int = 100,
-    _auth: AuthContext = Depends(require_auth),
+    _auth: AuthContext = Depends(require_admin),
 ) -> dict:
     ref = docker_proxy.validate_container_ref(ref)
     tail = max(1, min(int(tail), 1000))

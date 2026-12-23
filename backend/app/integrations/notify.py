@@ -1,6 +1,8 @@
 """Envoi de notifications : Telegram, Discord, e-mail."""
 from __future__ import annotations
 
+import logging
+import re
 import smtplib
 from email.message import EmailMessage
 
@@ -11,6 +13,48 @@ from app.config import get_settings
 from app.errors import AppError
 from app.security.crypto import decrypt_secret
 from app.services import settings_store
+
+# Les bibliothèques HTTP journalisent l'URL des requêtes à INFO. Pour Telegram
+# et Discord, l'URL contient un secret (jeton du bot ou webhook). On coupe ces
+# journaux pour ne jamais écrire un secret dans les logs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
+
+_TOKEN_IN_URL = re.compile(r"bot\d+:[A-Za-z0-9_-]+")
+
+
+def _redact(text: str, secret: str) -> str:
+    """Retire un secret d'un texte destiné à l'interface ou aux journaux."""
+    cleaned = text or ""
+    if secret:
+        cleaned = cleaned.replace(secret, "***")
+    return _TOKEN_IN_URL.sub("bot***", cleaned)
+
+
+def _telegram_error(status_code: int, body: object, token: str) -> str:
+    """Traduit la réponse d'erreur de l'API Telegram en message utile."""
+    description = ""
+    error_code = status_code
+    if isinstance(body, dict):
+        raw_description = body.get("description")
+        if isinstance(raw_description, str):
+            description = raw_description
+        raw_code = body.get("error_code")
+        if isinstance(raw_code, int):
+            error_code = raw_code
+    description = _redact(description, token).strip()
+    lowered = description.lower()
+    if "chat not found" in lowered or "chat not found" in lowered.replace("_", " "):
+        return "Chat Telegram introuvable. Vérifiez le chat_id."
+    if error_code == 401 or "unauthorized" in lowered or "invalid token" in lowered:
+        return "Jeton Telegram refusé. Vérifiez le jeton du bot."
+    if "blocked" in lowered:
+        return "Le bot Telegram a été bloqué par le destinataire."
+    if "chat_id" in lowered or "chat id" in lowered:
+        return "Chat Telegram invalide. Vérifiez le chat_id."
+    if description:
+        return f"Échec de l'envoi Telegram : {description[:200]}"
+    return f"Échec de l'envoi Telegram (code HTTP {status_code})."
 
 
 def _channel_config(db: DbSession, channel: str) -> dict:
@@ -39,18 +83,33 @@ def send_notification(db: DbSession, channel: str, title: str, message: str) -> 
     text = f"[Sentinel] {title}\n{message}"
 
     if channel == "telegram":
-        if not config["token"] or not config["chat_id"]:
+        token = config["token"]
+        if not token or not config["chat_id"]:
             raise AppError(409, "NOT_CONFIGURED", "Telegram n'est pas configuré.")
         try:
             response = httpx.post(
-                f"https://api.telegram.org/bot{config['token']}/sendMessage",
+                f"https://api.telegram.org/bot{token}/sendMessage",
                 json={"chat_id": config["chat_id"], "text": text},
                 timeout=10.0,
             )
-            if response.status_code >= 400:
-                raise AppError(502, "SOURCE_UNAVAILABLE", "Échec de l'envoi Telegram.")
-        except httpx.HTTPError as exc:
-            raise AppError(502, "SOURCE_UNAVAILABLE", "Échec de l'envoi Telegram.") from exc
+        except httpx.HTTPError:
+            # Aucun enchaînement d'exception : l'exception httpx contient l'URL
+            # avec le jeton et pourrait finir dans une trace ou un journal.
+            raise AppError(
+                502,
+                "SOURCE_UNAVAILABLE",
+                "Impossible de joindre l'API Telegram (erreur réseau).",
+            ) from None
+        if response.status_code >= 400:
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            raise AppError(
+                502,
+                "SOURCE_UNAVAILABLE",
+                _telegram_error(response.status_code, body, token),
+            )
         return
 
     if channel == "discord":
@@ -63,8 +122,12 @@ def send_notification(db: DbSession, channel: str, title: str, message: str) -> 
             response = httpx.post(webhook, json={"content": text}, timeout=10.0)
             if response.status_code >= 400:
                 raise AppError(502, "SOURCE_UNAVAILABLE", "Échec de l'envoi Discord.")
-        except httpx.HTTPError as exc:
-            raise AppError(502, "SOURCE_UNAVAILABLE", "Échec de l'envoi Discord.") from exc
+        except httpx.HTTPError:
+            raise AppError(
+                502,
+                "SOURCE_UNAVAILABLE",
+                "Impossible de joindre l'API Discord (erreur réseau).",
+            ) from None
         return
 
     if channel == "email":
@@ -80,8 +143,8 @@ def send_notification(db: DbSession, channel: str, title: str, message: str) -> 
                 smtp.starttls()
                 smtp.login(config["user"], config["password"])
                 smtp.send_message(mail)
-        except Exception as exc:
-            raise AppError(502, "SOURCE_UNAVAILABLE", "Échec de l'envoi de l'e-mail.") from exc
+        except Exception:
+            raise AppError(502, "SOURCE_UNAVAILABLE", "Échec de l'envoi de l'e-mail.") from None
         return
 
     raise AppError(422, "VALIDATION_ERROR", "Canal de notification inconnu.")

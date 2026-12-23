@@ -8,7 +8,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { JobDto } from '../../api/types';
+import { ApiMeta, BackupRepoDto, JobDto } from '../../api/types';
 import { FeedbackState } from '../../types/sentinel';
 import { ConfirmModal } from '../ConfirmModal';
 import { FeedbackBanner } from '../FeedbackBanner';
@@ -22,11 +22,18 @@ function statusTone(status: string): string {
   return 'text-danger';
 }
 
-export function BackupsView() {
+function repoLabel(repo: BackupRepoDto): string {
+  if (repo.status === 'unreachable') return 'Dépôt inaccessible';
+  if (repo.status === 'unconfigured') return repo.status_label || 'Non configuré';
+  return repo.status_label;
+}
+
+export function BackupsView({ isAdmin = true }: { isAdmin?: boolean }) {
   const data = useApiData(
     () =>
-      Promise.all([api.getBackupRepos(), api.getBackupRuns(50)]).then(([repos, runs]) => ({
-        repos,
+      Promise.all([api.getBackupReposWithMeta(), api.getBackupRuns(50)]).then(([repos, runs]) => ({
+        repos: repos.data,
+        repoMeta: repos.meta as ApiMeta | undefined,
         runs,
       })),
     []
@@ -38,6 +45,7 @@ export function BackupsView() {
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
   const repos = data.data?.repos ?? [];
+  const repoMeta = data.data?.repoMeta;
   const runs = data.data?.runs ?? [];
   const lastRun = runs[0] ?? null;
   const lastSuccess = runs.find((r) => r.status === 'success') ?? null;
@@ -102,18 +110,20 @@ export function BackupsView() {
             Dépôts Restic configurés, historique des exécutions et lancement confirmé.
           </p>
         </div>
-        <button
-          type="button"
-          disabled={repos.length === 0 || submitting || (activeJob !== null && (activeJob.status === 'queued' || activeJob.status === 'running'))}
-          onClick={openModal}
-          className="inline-flex items-center gap-gutter-xs whitespace-nowrap px-gutter-sm sm:px-gutter-md py-gutter-xs sm:py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md lg:text-label-lg hover:opacity-90 transition-opacity duration-state-change disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          <Play className="w-4 h-4" aria-hidden="true" />
-          <span>Lancer une sauvegarde</span>
-        </button>
+        {isAdmin && (
+          <button
+            type="button"
+            disabled={repos.length === 0 || submitting || (activeJob !== null && (activeJob.status === 'queued' || activeJob.status === 'running'))}
+            onClick={openModal}
+            className="inline-flex items-center gap-gutter-xs whitespace-nowrap px-gutter-sm sm:px-gutter-md py-gutter-xs sm:py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md lg:text-label-lg hover:opacity-90 transition-opacity duration-state-change disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Play className="w-4 h-4" aria-hidden="true" />
+            <span>Lancer une sauvegarde</span>
+          </button>
+        )}
       </div>
 
-      {repos.length > 0 && (
+      {repos.length > 0 && isAdmin && (
         <div className="flex flex-col gap-gutter-xs max-w-sm">
           <label
             htmlFor="backup-repo"
@@ -163,10 +173,10 @@ export function BackupsView() {
             </section>
           )}
 
-          {repos.filter((r) => r.status === 'stale-test' || r.status === 'unconfigured').length > 0 && (
+          {repos.filter((r) => r.status === 'stale-test' || r.status === 'unconfigured' || r.status === 'unreachable').length > 0 && (
             <section className="flex flex-col gap-gutter-sm">
               {repos
-                .filter((r) => r.status === 'stale-test' || r.status === 'unconfigured')
+                .filter((r) => r.status === 'stale-test' || r.status === 'unconfigured' || r.status === 'unreachable')
                 .map((repo) => (
                   <div
                     key={repo.id}
@@ -176,7 +186,7 @@ export function BackupsView() {
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-warning" aria-hidden="true" />
                     <div className="flex flex-col min-w-0">
                       <span className="font-title text-title-sm">
-                        {repo.name} · {repo.status_label}
+                        {repo.name} · {repoLabel(repo)}
                       </span>
                       <span className="font-body text-body-sm break-words">{repo.detail}</span>
                     </div>
@@ -220,14 +230,24 @@ export function BackupsView() {
               </span>
             </div>
             {repos.length === 0 ? (
-              <EmptyState message="Aucun dépôt de sauvegarde configuré (variable BACKUP_REPOS)." />
+              <div role="status" className="flex items-start gap-gutter-sm p-gutter-md rounded bg-light-warning-container dark:bg-dark-warning-container border border-warning/50 text-light-on-warning-container dark:text-dark-on-warning-container">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-warning" aria-hidden="true" />
+                <div className="flex flex-col min-w-0">
+                  <span className="font-title text-title-sm">
+                    {repoMeta?.label ?? 'Non configuré'}
+                  </span>
+                  <span className="font-body text-body-sm break-words">
+                    {repoMeta?.reason ?? 'Aucun dépôt de sauvegarde configuré (variable BACKUP_REPOS).'}
+                  </span>
+                </div>
+              </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
                 {repos.map((repo) => (
                   <div
                     key={repo.id}
                     className={`p-gutter-md rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border flex flex-col gap-gutter-xs ${
-                      repo.status === 'stale-test'
+                      repo.status === 'stale-test' || repo.status === 'unreachable'
                         ? 'border-warning/40'
                         : repo.status === 'unconfigured'
                           ? 'border-dashed border-light-outline dark:border-dark-outline'
@@ -241,15 +261,15 @@ export function BackupsView() {
                           <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{repo.status_label}</span>
                         </span>
-                      ) : repo.status === 'stale-test' ? (
+                      ) : repo.status === 'stale-test' || repo.status === 'unreachable' ? (
                         <span className="inline-flex items-center gap-gutter-xs text-warning font-label text-label-sm shrink-0">
                           <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{repo.status_label}</span>
+                          <span>{repoLabel(repo)}</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm shrink-0">
                           <MinusCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{repo.status_label}</span>
+                          <span>{repoLabel(repo)}</span>
                         </span>
                       )}
                     </div>

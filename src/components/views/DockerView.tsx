@@ -25,7 +25,7 @@ const ACTION_LABELS: Record<DockerContainerAction, string> = {
   restart: 'redémarré',
 };
 
-export function DockerView() {
+export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
   const stacks = useApiData(api.getDockerStacks, []);
   const [filter, setFilter] = useState<'all' | 'running' | 'exited'>('all');
   const [query, setQuery] = useState('');
@@ -261,12 +261,14 @@ export function DockerView() {
                           {stack.containers.map((c) => {
                             const isRunning = c.status === 'running';
                             const busy = actingId === c.id;
-                            const disabled = busy || !c.allowed;
-                            const disabledHint = !c.allowed
-                              ? 'Stack non autorisée pour cette action'
-                              : busy
-                                ? 'Action en cours'
-                                : undefined;
+                            const disabled = busy || !c.allowed || !isAdmin;
+                            const disabledHint = !isAdmin
+                              ? 'Réservé à un administrateur'
+                              : !c.allowed
+                                ? 'Stack non autorisée pour cette action'
+                                : busy
+                                  ? 'Action en cours'
+                                  : undefined;
                             return (
                               <tr
                                 key={c.id}
@@ -326,15 +328,17 @@ export function DockerView() {
                                 </td>
                                 <td className="px-gutter-md py-gutter-sm text-right whitespace-nowrap">
                                   <div className="inline-flex items-center gap-gutter-xs">
-                                    <button
-                                      type="button"
-                                      onClick={() => void openLogs(c)}
-                                      aria-label={`Journaux de ${c.name}`}
-                                      title="Voir les journaux"
-                                      className="p-1.5 rounded border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
-                                    >
-                                      <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                                    </button>
+                                    {isAdmin && (
+                                      <button
+                                        type="button"
+                                        onClick={() => void openLogs(c)}
+                                        aria-label={`Journaux de ${c.name}`}
+                                        title="Voir les journaux"
+                                        className="p-1.5 rounded border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
+                                      >
+                                        <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                                      </button>
+                                    )}
                                     {isRunning ? (
                                       <>
                                         <button

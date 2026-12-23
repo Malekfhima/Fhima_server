@@ -35,8 +35,19 @@ def client_ip(request: Request) -> str:
     return "unknown"
 
 
+ROLE_ADMIN = "admin"
+ROLE_READONLY = "readonly"
+ROLES = (ROLE_ADMIN, ROLE_READONLY)
+
+
 def user_public(user: User) -> dict:
-    return {"id": user.id, "username": user.username}
+    return {
+        "id": user.id,
+        "username": user.username,
+        "role": user.role,
+        "is_active": bool(user.is_active),
+        "totp_enabled": bool(user.totp_enabled),
+    }
 
 
 def require_auth(request: Request, db: DbSession = Depends(get_db)) -> AuthContext:
@@ -54,6 +65,8 @@ def require_auth(request: Request, db: DbSession = Depends(get_db)) -> AuthConte
     user = db.get(User, session.user_id)
     if user is None:
         raise AppError(401, "AUTH_REQUIRED", "Utilisateur introuvable.")
+    if not user.is_active:
+        raise AppError(401, "AUTH_REQUIRED", "Compte désactivé.")
 
     # Expiration glissante : prolonge quand moins de la moitié de la durée reste.
     ttl = timedelta(hours=settings.session_ttl_hours)
@@ -79,3 +92,10 @@ def require_auth(request: Request, db: DbSession = Depends(get_db)) -> AuthConte
             raise AppError(403, "CSRF_INVALID", "Jeton CSRF absent ou invalide.")
 
     return AuthContext(user=user, session=session, raw_token=raw_token, csrf_token=csrf_token)
+
+
+def require_admin(auth: AuthContext = Depends(require_auth)) -> AuthContext:
+    """Exige un compte administrateur actif."""
+    if auth.user.role != ROLE_ADMIN:
+        raise AppError(403, "FORBIDDEN", "Action réservée à un administrateur.")
+    return auth

@@ -14,7 +14,16 @@ def test_catalog(auth):
     response = auth["client"].get("/api/v1/commands")
     assert response.status_code == 200
     catalog = {c["id"]: c for c in response.json()["data"]}
-    assert set(catalog) == {"journalctl", "df", "docker-ps", "ufw-status", "tailscale-status"}
+    assert set(catalog) == {
+        "journalctl",
+        "df",
+        "docker-ps",
+        "ufw-status",
+        "tailscale-status",
+        "free",
+        "uptime",
+        "ip-addr",
+    }
     journal = catalog["journalctl"]
     assert journal["params"][0]["choices"] == ["ssh", "docker", "tailscaled", "ufw"]
     df = catalog["df"]
@@ -85,12 +94,60 @@ def test_journalctl_allowed_and_recorded(auth, fake_run, db):
         {"id": "df", "params": {}},
         {"id": "docker-ps", "params": {"stdin": "x"}},
         {"id": "ufw-status", "params": {"x": 1}},
+        {"id": "free", "params": {"x": 1}},
+        {"id": "uptime", "params": {"x": 1}},
+        {"id": "ip-addr", "params": {"interface": "eth0; id"}},
+        {"id": "ip-addr", "params": {"interface": "eth 0"}},
+        {"id": "ip-addr", "params": {"interface": "a" * 33}},
+        {"id": "ip-addr", "params": {"interface": 42}},
+        {"id": "ip-addr", "params": {"extra": "x"}},
     ],
 )
 def test_invalid_commands_and_params_rejected(auth, payload):
     response = auth["client"].post("/api/v1/commands/run", json=payload, headers=auth["headers"])
     assert response.status_code == 422, payload
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_readonly_commands_allowed(auth, fake_run):
+    calls, _result = fake_run
+    client = auth["client"]
+    headers = auth["headers"]
+
+    free = client.post("/api/v1/commands/run", json={"id": "free", "params": {}}, headers=headers)
+    assert free.status_code == 200, free.text
+    assert free.json()["data"]["command_line"] == "free -h"
+
+    uptime = client.post("/api/v1/commands/run", json={"id": "uptime", "params": {}}, headers=headers)
+    assert uptime.status_code == 200, uptime.text
+    assert uptime.json()["data"]["command_line"] == "uptime"
+
+    ip_all = client.post("/api/v1/commands/run", json={"id": "ip-addr", "params": {}}, headers=headers)
+    assert ip_all.status_code == 200, ip_all.text
+    ip_dev = client.post(
+        "/api/v1/commands/run",
+        json={"id": "ip-addr", "params": {"interface": "eth0"}},
+        headers=headers,
+    )
+    assert ip_dev.status_code == 200, ip_dev.text
+
+    assert calls == [
+        ["free", "-h"],
+        ["uptime"],
+        ["ip", "addr", "show"],
+        ["ip", "addr", "show", "dev", "eth0"],
+    ]
+
+
+def test_ip_addr_catalog_param_is_free_and_validated(auth):
+    catalog = {c["id"]: c for c in auth["client"].get("/api/v1/commands").json()["data"]}
+    param = catalog["ip-addr"]["params"][0]
+    assert param["name"] == "interface"
+    assert param["type"] == "string"
+    assert param["required"] is False
+    assert param["pattern"] == r"^[A-Za-z0-9_.:@-]{1,32}$"
+    assert catalog["free"]["params"] == []
+    assert catalog["uptime"]["params"] == []
 
 
 def test_df_allowed(auth, fake_run):

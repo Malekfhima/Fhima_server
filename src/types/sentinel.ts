@@ -13,7 +13,8 @@ export type RouteId =
   | 'security'
   | 'alerts'
   | 'audit'
-  | 'settings';
+  | 'settings'
+  | 'users';
 
 export interface FeedbackState {
   tone: 'success' | 'info' | 'warning' | 'error';

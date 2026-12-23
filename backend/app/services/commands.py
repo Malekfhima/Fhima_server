@@ -1,6 +1,7 @@
 """Commandes prédéfinies avec paramètres validés."""
 from __future__ import annotations
 
+import re
 import subprocess
 import time
 
@@ -73,6 +74,32 @@ def catalog() -> list[dict]:
             "description": "État du réseau Tailscale.",
             "params": [],
         },
+        {
+            "id": "free",
+            "label": "Mémoire (free)",
+            "description": "Mémoire RAM et swap disponibles (free -h, lecture seule).",
+            "params": [],
+        },
+        {
+            "id": "uptime",
+            "label": "Durée de fonctionnement (uptime)",
+            "description": "Charge et durée de fonctionnement de l'hôte (uptime, lecture seule).",
+            "params": [],
+        },
+        {
+            "id": "ip-addr",
+            "label": "Adresses réseau (ip addr)",
+            "description": "Adresses réseau des interfaces (ip addr show, lecture seule).",
+            "params": [
+                {
+                    "name": "interface",
+                    "type": "string",
+                    "required": False,
+                    "pattern": r"^[A-Za-z0-9_.:@-]{1,32}$",
+                    "max_length": 32,
+                }
+            ],
+        },
     ]
 
 
@@ -85,6 +112,23 @@ def _check_extra(params: dict, allowed: set[str]) -> None:
 def _enum_param(params: dict, key: str, choices: list[str]) -> str:
     value = params.get(key)
     if not isinstance(value, str) or value not in choices:
+        raise AppError(422, "VALIDATION_ERROR", f"Paramètre « {key} » invalide.")
+    return value
+
+
+def _string_param(
+    params: dict,
+    key: str,
+    *,
+    pattern: str,
+    max_length: int,
+) -> str | None:
+    value = params.get(key)
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str):
+        raise AppError(422, "VALIDATION_ERROR", f"Paramètre « {key} » invalide.")
+    if len(value) > max_length or not re.fullmatch(pattern, value):
         raise AppError(422, "VALIDATION_ERROR", f"Paramètre « {key} » invalide.")
     return value
 
@@ -160,6 +204,29 @@ def execute(db: DbSession, command_id: str, params: dict, actor: str) -> dict:
         proc = run_script(script, [])
         exit_code = proc.returncode
         output = ((proc.stdout or "") + (proc.stderr or ""))[:MAX_OUTPUT]
+    elif command_id == "free":
+        _check_extra(params, set())
+        argv = ["free", "-h"]
+        command_line = " ".join(argv)
+        exit_code, output = _run(argv)
+    elif command_id == "uptime":
+        _check_extra(params, set())
+        argv = ["uptime"]
+        command_line = " ".join(argv)
+        exit_code, output = _run(argv)
+    elif command_id == "ip-addr":
+        _check_extra(params, {"interface"})
+        interface = _string_param(
+            params,
+            "interface",
+            pattern=r"^[A-Za-z0-9_.:@-]{1,32}$",
+            max_length=32,
+        )
+        argv = ["ip", "addr", "show"]
+        if interface:
+            argv.extend(["dev", interface])
+        command_line = " ".join(argv)
+        exit_code, output = _run(argv)
     else:
         raise AppError(422, "VALIDATION_ERROR", "Commande inconnue.")
 

@@ -30,7 +30,11 @@ import {
   SessionResponse,
   SiteDto,
   TaskDto,
+  TotpSetupDto,
   UpdatesSummary,
+  UserCreateRequest,
+  UserDto,
+  UserUpdateRequest,
 } from './types';
 
 export const API_BASE = '/api/v1';
@@ -293,6 +297,42 @@ export const api = {
   getSites(): Promise<{ data: SiteDto[]; meta: ApiMeta | undefined }> {
     return requestEnvelope<SiteDto[]>('/sites').then((env) => ({ data: env.data, meta: env.meta }));
   },
+  // Compte courant : TOTP activable depuis l'interface.
+  setupTotp(): Promise<TotpSetupDto> {
+    return requestData<TotpSetupDto>('/auth/totp/setup');
+  },
+  confirmTotp(totpCode: string): Promise<{ totp_enabled: boolean }> {
+    return requestData<{ totp_enabled: boolean }>('/auth/totp/confirm', {
+      method: 'POST',
+      body: { totp_code: totpCode },
+    });
+  },
+
+  // Utilisateurs (administrateurs uniquement).
+  getUsers(): Promise<UserDto[]> {
+    return requestData<UserDto[]>('/users');
+  },
+  createUser(payload: UserCreateRequest): Promise<UserDto> {
+    return requestData<UserDto>('/users', { method: 'POST', body: payload });
+  },
+  updateUser(userId: number, payload: UserUpdateRequest): Promise<UserDto> {
+    return requestData<UserDto>(`/users/${encodeURIComponent(String(userId))}`, {
+      method: 'PATCH',
+      body: payload,
+    });
+  },
+  resetUserPassword(userId: number, newPassword: string): Promise<void> {
+    return requestData<void>(`/users/${encodeURIComponent(String(userId))}/reset-password`, {
+      method: 'POST',
+      body: { new_password: newPassword },
+    });
+  },
+  deleteUser(userId: number): Promise<void> {
+    return requestData<void>(`/users/${encodeURIComponent(String(userId))}`, {
+      method: 'DELETE',
+    });
+  },
+
   getNotificationSettings(): Promise<NotificationSettingsDto> {
     return requestData<NotificationSettingsDto>('/settings/notifications');
   },
@@ -386,6 +426,12 @@ export const api = {
   // Sauvegardes : dépôts, historique, lancement confirmé.
   getBackupRepos(): Promise<BackupRepoDto[]> {
     return requestData<BackupRepoDto[]>('/backups/repos');
+  },
+  getBackupReposWithMeta(): Promise<{ data: BackupRepoDto[]; meta: ApiMeta | undefined }> {
+    return requestEnvelope<BackupRepoDto[]>('/backups/repos').then((env) => ({
+      data: env.data,
+      meta: env.meta,
+    }));
   },
   getBackupRuns(limit = 50): Promise<BackupRunDto[]> {
     return requestData<BackupRunDto[]>(`/backups/runs?limit=${encodeURIComponent(String(limit))}`);

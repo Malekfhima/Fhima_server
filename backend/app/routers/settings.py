@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session as DbSession
 
 from app.db import get_db
-from app.deps import AuthContext, client_ip, require_auth
+from app.deps import AuthContext, client_ip, require_admin, require_auth
 from app.errors import AppError
 from app.integrations.notify import send_notification
 from app.schemas.settings import NotificationSettingsUpdate, NotificationTestRequest
@@ -24,7 +24,7 @@ def get_notifications(db: DbSession = Depends(get_db)) -> dict:
 def put_notifications(
     payload: NotificationSettingsUpdate,
     request: Request,
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     settings_store.update_notifications(db, payload)
@@ -45,7 +45,7 @@ def put_notifications(
 def test_notification(
     payload: NotificationTestRequest,
     request: Request,
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     try:

@@ -21,9 +21,13 @@ import { SettingsView } from './components/views/SettingsView';
 import { SitesView } from './components/views/SitesView';
 import { TasksView } from './components/views/TasksView';
 import { UpdatesView } from './components/views/UpdatesView';
+import { UsersView } from './components/views/UsersView';
 import { RouteId } from './types/sentinel';
 
 const THEME_KEY = 'sentinel-theme-v1';
+
+// Écrans réservés aux administrateurs. Le backend applique aussi ce contrôle.
+const ADMIN_ROUTES: RouteId[] = ['files', 'commands', 'audit', 'users'];
 
 function loadDarkMode(): boolean {
   try {
@@ -108,10 +112,19 @@ export default function App() {
     }
   }, []);
 
+  const isAdmin = session?.role === 'admin';
+
   const handleNavigate = useCallback((route: RouteId) => {
-    setActiveRoute(route);
+    if (!isAdmin && ADMIN_ROUTES.includes(route)) {
+      setActiveRoute('overview');
+    } else {
+      setActiveRoute(route);
+    }
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [isAdmin]);
+
+  const effectiveRoute: RouteId =
+    !isAdmin && ADMIN_ROUTES.includes(activeRoute) ? 'overview' : activeRoute;
 
   return (
     <>
@@ -134,7 +147,7 @@ export default function App() {
         />
       ) : (
         <Layout
-          activeRoute={activeRoute}
+          activeRoute={effectiveRoute}
           onNavigate={handleNavigate}
           darkMode={darkMode}
           onToggleTheme={handleToggleTheme}
@@ -144,8 +157,9 @@ export default function App() {
           serviceCount={navCounts.services}
           onLogout={handleLogout}
           username={session.username}
+          role={session.role}
         >
-          {activeRoute === 'overview' && (
+          {effectiveRoute === 'overview' && (
             <OverviewView
               snapshot={metricsStream.snapshot}
               points={metricsStream.points}
@@ -155,20 +169,21 @@ export default function App() {
               onNavigate={handleNavigate}
             />
           )}
-          {activeRoute === 'docker' && <DockerView />}
-          {activeRoute === 'services' && <ServicesView />}
-          {activeRoute === 'disks' && <DisksView />}
-          {activeRoute === 'sites' && <SitesView />}
-          {activeRoute === 'maintenance' && <MaintenanceView />}
-          {activeRoute === 'backups' && <BackupsView />}
-          {activeRoute === 'updates' && <UpdatesView />}
-          {activeRoute === 'tasks' && <TasksView />}
-          {activeRoute === 'files' && <FilesView />}
-          {activeRoute === 'commands' && <CommandsView onNavigate={handleNavigate} />}
-          {activeRoute === 'security' && <SecurityView />}
-          {activeRoute === 'alerts' && <AlertsView onNavigate={handleNavigate} />}
-          {activeRoute === 'audit' && <AuditView />}
-          {activeRoute === 'settings' && <SettingsView />}
+          {effectiveRoute === 'docker' && <DockerView isAdmin={!!isAdmin} />}
+          {effectiveRoute === 'services' && <ServicesView isAdmin={!!isAdmin} />}
+          {effectiveRoute === 'disks' && <DisksView />}
+          {effectiveRoute === 'sites' && <SitesView />}
+          {effectiveRoute === 'maintenance' && <MaintenanceView isAdmin={!!isAdmin} />}
+          {effectiveRoute === 'backups' && <BackupsView isAdmin={!!isAdmin} />}
+          {effectiveRoute === 'updates' && <UpdatesView />}
+          {effectiveRoute === 'tasks' && <TasksView />}
+          {effectiveRoute === 'files' && isAdmin && <FilesView />}
+          {effectiveRoute === 'commands' && isAdmin && <CommandsView onNavigate={handleNavigate} />}
+          {effectiveRoute === 'security' && <SecurityView />}
+          {effectiveRoute === 'alerts' && <AlertsView onNavigate={handleNavigate} isAdmin={!!isAdmin} />}
+          {effectiveRoute === 'audit' && isAdmin && <AuditView />}
+          {effectiveRoute === 'settings' && <SettingsView isAdmin={!!isAdmin} />}
+          {effectiveRoute === 'users' && isAdmin && <UsersView />}
         </Layout>
       )}
     </>

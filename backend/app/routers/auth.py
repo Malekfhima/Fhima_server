@@ -67,6 +67,7 @@ def login(
         raise
 
     user = db.scalar(select(User).where(func.lower(User.username) == username.lower()))
+    disabled = user is not None and not user.is_active
     password_ok = verify_password(user.password_hash if user else None, payload.password)
 
     def _fail(code: str, message: str, detail: str) -> AppError:
@@ -86,6 +87,8 @@ def login(
 
     if user is None or not password_ok:
         raise _fail("AUTH_INVALID_CREDENTIALS", "Identifiants invalides.", "mot de passe invalide")
+    if disabled:
+        raise _fail("AUTH_INVALID_CREDENTIALS", "Identifiants invalides.", "compte désactivé")
 
     used_backup_code = False
     if user.totp_enabled:

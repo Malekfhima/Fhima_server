@@ -5,13 +5,13 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session as DbSession
 
 from app.db import get_db
-from app.deps import AuthContext, client_ip, require_auth
+from app.deps import AuthContext, client_ip, require_admin
 from app.errors import AppError
 from app.schemas.files import CommandRunRequest
 from app.security.audit import write_audit
 from app.services import commands as commands_service
 
-router = APIRouter(prefix="/commands", tags=["commands"], dependencies=[Depends(require_auth)])
+router = APIRouter(prefix="/commands", tags=["commands"], dependencies=[Depends(require_admin)])
 
 
 @router.get("")
@@ -32,7 +32,7 @@ def command_history(
 def run_command(
     payload: CommandRunRequest,
     request: Request,
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     try:

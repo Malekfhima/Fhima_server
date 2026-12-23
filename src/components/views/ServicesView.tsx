@@ -16,7 +16,7 @@ function statusLabel(status: string): string {
   return status || 'Inconnu';
 }
 
-export function ServicesView() {
+export function ServicesView({ isAdmin = true }: { isAdmin?: boolean }) {
   const services = useApiData(api.getServices, []);
   const [pendingService, setPendingService] = useState<ServiceDto | null>(null);
   const [restarting, setRestarting] = useState<string | null>(null);
@@ -141,23 +141,27 @@ export function ServicesView() {
                   </div>
 
                   <div className="flex items-center gap-gutter-xs">
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => void openLogs(svc)}
+                        className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap"
+                      >
+                        <Terminal className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Journaux</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => void openLogs(svc)}
-                      className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap"
-                    >
-                      <Terminal className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Journaux</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isUnavailable || busy}
+                      disabled={isUnavailable || busy || !isAdmin}
                       title={
-                        isUnavailable
-                          ? 'Redémarrage impossible : état systemd indisponible'
-                          : busy
-                            ? 'Redémarrage en cours'
-                            : `Redémarrer ${svc.unit}`
+                        !isAdmin
+                          ? 'Réservé à un administrateur'
+                          : isUnavailable
+                            ? 'Redémarrage impossible : état systemd indisponible'
+                            : busy
+                              ? 'Redémarrage en cours'
+                              : `Redémarrer ${svc.unit}`
                       }
                       onClick={() => setPendingService(svc)}
                       className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"

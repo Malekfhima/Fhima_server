@@ -5,6 +5,7 @@ import {
   NotificationChannel,
   NotificationSettingsDto,
   NotificationSettingsUpdate,
+  TotpSetupDto,
 } from '../../api/types';
 import { FeedbackState } from '../../types/sentinel';
 import { FeedbackBanner } from '../FeedbackBanner';
@@ -55,7 +56,144 @@ const CHANNEL_LABELS: Record<NotificationChannel, string> = {
   email: 'E-mail',
 };
 
-export function SettingsView() {
+function TotpCard({ onFeedback }: { onFeedback: (feedback: FeedbackState | null) => void }) {
+  const me = useApiData(api.me, []);
+  const [setup, setSetup] = useState<TotpSetupDto | null>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const enabled = me.data?.totp_enabled ?? false;
+
+  const start = async () => {
+    setBusy(true);
+    onFeedback(null);
+    try {
+      const data = await api.setupTotp();
+      setSetup(data);
+    } catch (err: unknown) {
+      onFeedback({ tone: 'error', message: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirm = async () => {
+    setBusy(true);
+    onFeedback(null);
+    try {
+      await api.confirmTotp(code.trim());
+      onFeedback({ tone: 'success', message: 'Double authentification TOTP activée.' });
+      setSetup(null);
+      setCode('');
+      me.reload();
+    } catch (err: unknown) {
+      onFeedback({ tone: 'error', message: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-sm">
+      <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+        <h2 className="font-title text-title-sm">Double authentification (TOTP)</h2>
+        {me.data && (
+          <span
+            className={`inline-flex items-center gap-gutter-xs font-label text-label-sm ${
+              enabled ? 'text-success' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+            }`}
+          >
+            {enabled ? (
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <MinusCircle className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>{enabled ? 'Activé' : 'Non activé'}</span>
+          </span>
+        )}
+      </div>
+      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        Activez TOTP pour votre compte. Un code à 6 chiffres sera demandé à chaque connexion.
+      </p>
+      {me.loading && !me.data ? (
+        <LoadingState label="Chargement de l'état TOTP…" />
+      ) : me.error && !me.data ? (
+        <ErrorState message={me.error} onRetry={me.reload} />
+      ) : enabled ? (
+        <span className="font-mono text-mono-sm text-success">TOTP actif sur ce compte.</span>
+      ) : setup ? (
+        <div className="flex flex-col gap-gutter-sm">
+          <div className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-sm">Secret à saisir dans l&apos;application</span>
+            <code className="font-mono text-mono-sm break-all p-gutter-sm rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant">
+              {setup.secret}
+            </code>
+            <span className="font-mono text-mono-sm break-all text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {setup.secret_uri}
+            </span>
+          </div>
+          <div className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-sm">Codes de secours (usage unique)</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs font-mono text-mono-sm">
+              {setup.backup_codes.map((item) => (
+                <span
+                  key={item}
+                  className="px-gutter-xs py-0.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-center"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-end gap-gutter-sm">
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-sm">Code TOTP actuel</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                autoComplete="one-time-code"
+                className="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline font-mono text-mono-sm focus:border-accent focus:outline-none"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={busy || code.trim().length < 6}
+              onClick={() => void confirm()}
+              className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <span>{busy ? 'Vérification…' : 'Confirmer TOTP'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSetup(null);
+                setCode('');
+              }}
+              className="px-gutter-sm py-gutter-xs rounded border border-light-outline dark:border-dark-outline font-label text-label-sm"
+            >
+              Annuler
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void start()}
+            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <span>{busy ? 'Préparation…' : 'Activer TOTP'}</span>
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function SettingsView({ isAdmin = true }: { isAdmin?: boolean }) {
   const settings = useApiData(api.getNotificationSettings, []);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -116,6 +254,7 @@ export function SettingsView() {
   };
 
   const testDisabledReason = (channel: NotificationChannel): string | undefined => {
+    if (!isAdmin) return 'Réservé à un administrateur';
     if (!saved) return 'Paramètres non chargés';
     if (channel === 'telegram') {
       if (!saved.telegram_configured) return 'Jeton Telegram non configuré';
@@ -143,7 +282,8 @@ export function SettingsView() {
         <div className="flex items-center gap-gutter-sm">
           <button
             type="button"
-            disabled={!draft || saving}
+            disabled={!draft || saving || !isAdmin}
+            title={!isAdmin ? 'Réservé à un administrateur' : undefined}
             onClick={() => void save()}
             className="inline-flex items-center gap-gutter-xs px-gutter-sm sm:px-gutter-md py-gutter-xs sm:py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md lg:text-label-lg hover:opacity-90 whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
           >
@@ -155,12 +295,19 @@ export function SettingsView() {
 
       <FeedbackBanner feedback={feedback} onClose={() => setFeedback(null)} />
 
+      {!isAdmin && (
+        <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Compte en lecture seule : les réglages sont visibles mais ne peuvent pas être modifiés.
+        </p>
+      )}
+
       {settings.loading && !settings.data ? (
         <LoadingState label="Chargement des paramètres…" />
       ) : settings.error && !settings.data ? (
         <ErrorState message={settings.error} onRetry={settings.reload} />
       ) : draft ? (
         <>
+          <fieldset disabled={!isAdmin} className="contents">
           {/* Canaux */}
           <section aria-label="Canaux de notification" className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
             <article className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-sm">
@@ -458,6 +605,8 @@ export function SettingsView() {
               </div>
             </section>
           </div>
+          </fieldset>
+          <TotpCard onFeedback={setFeedback} />
         </>
       ) : null}
     </>

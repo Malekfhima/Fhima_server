@@ -80,6 +80,10 @@ function renderParamInput(
       type="text"
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      pattern={param.pattern}
+      maxLength={param.max_length}
+      title={param.pattern ? `Format attendu : ${param.pattern}` : undefined}
+      placeholder={param.pattern ? 'Saisie libre validée par le serveur' : undefined}
       className="w-full px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-mono text-mono-sm focus:border-accent focus:outline-none"
     />
   );
@@ -163,7 +167,7 @@ export function CommandsView({ onNavigate }: CommandsViewProps) {
             Commandes prédéfinies
           </h1>
           <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Catalogue fermé de commandes autorisées avec paramètres contraints. Aucun champ de commande libre.
+            Catalogue de commandes autorisées (lecture seule incluse). Paramètres validés par le serveur ; la saisie libre est contrôlée.
           </p>
         </div>
         <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">

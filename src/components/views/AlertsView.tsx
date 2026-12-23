@@ -10,9 +10,10 @@ import { formatDateTimeFr } from '../../lib/format';
 
 interface AlertsViewProps {
   onNavigate: (route: RouteId) => void;
+  isAdmin?: boolean;
 }
 
-export function AlertsView({ onNavigate }: AlertsViewProps) {
+export function AlertsView({ onNavigate, isAdmin = true }: AlertsViewProps) {
   const alerts = useApiData(() => api.getAlertsWithHistory(true), []);
   const [ackingId, setAckingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
@@ -120,17 +121,19 @@ export function AlertsView({ onNavigate }: AlertsViewProps) {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-gutter-xs shrink-0">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void acknowledge(alert)}
-                        className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded bg-light-surface-container/70 dark:bg-dark-surface-container/70 border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-container dark:hover:bg-dark-surface-container whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{busy ? 'Acquittement…' : 'Acquitter'}</span>
-                      </button>
-                    </div>
+                    {isAdmin && (
+                      <div className="flex flex-wrap items-center gap-gutter-xs shrink-0">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void acknowledge(alert)}
+                          className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded bg-light-surface-container/70 dark:bg-dark-surface-container/70 border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-container dark:hover:bg-dark-surface-container whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{busy ? 'Acquittement…' : 'Acquitter'}</span>
+                        </button>
+                      </div>
+                    )}
                   </article>
                 );
               })

@@ -22,6 +22,56 @@ from app.utils import iso, utcnow
 # --- Sauvegardes ---
 
 
+def test_backups_unconfigured_sans_repo(auth, monkeypatch, settings):
+    monkeypatch.setattr(settings, "backup_repos", "")
+    response = auth["client"].get("/api/v1/backups/repos")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["data"] == []
+    assert body["meta"]["status"] == "unconfigured"
+    assert body["meta"]["label"] == "Non configuré"
+    assert "BACKUP_REPOS" in body["meta"]["reason"]
+
+
+def test_backups_repo_inaccessible_avec_raison(auth, monkeypatch, tmp_path):
+    conf_dir = tmp_path / "backup.d"
+    conf_dir.mkdir()
+    (conf_dir / "restic-nas.conf").write_text(
+        'RESTIC_REPOSITORY="/srv/absent-restic-nas"\nRESTIC_PASSWORD_FILE="/etc/sentinel/restic-password"\n',
+        encoding="utf-8",
+    )
+    (conf_dir / "b2-offsite.conf").write_text(
+        'RESTIC_REPOSITORY="s3:s3.example/bucket"\nRESTIC_PASSWORD_FILE="/etc/sentinel/restic-password"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("SENTINEL_BACKUP_CONF", str(conf_dir))
+    repos = {r["id"]: r for r in auth["client"].get("/api/v1/backups/repos").json()["data"]}
+    assert repos["restic-nas"]["status"] == "unreachable"
+    assert repos["restic-nas"]["status_label"] == "Dépôt inaccessible"
+    assert "/srv/absent-restic-nas" in repos["restic-nas"]["detail"]
+    # Dépôt distant sans exécution : non configuré mais accessible (pas d'erreur locale).
+    assert repos["b2-offsite"]["status"] == "unconfigured"
+    assert repos["b2-offsite"]["status_label"] == "Non configuré"
+    assert "restic init" in repos["b2-offsite"]["detail"]
+
+
+def test_backups_repo_inaccessible_chemin_non_dossier(auth, monkeypatch, tmp_path):
+    conf_dir = tmp_path / "backup.d"
+    conf_dir.mkdir()
+    not_a_dir = tmp_path / "fichier"
+    not_a_dir.write_text("x", encoding="utf-8")
+    (conf_dir / "restic-nas.conf").write_text(
+        f'RESTIC_REPOSITORY="{not_a_dir}"\n', encoding="utf-8"
+    )
+    (conf_dir / "b2-offsite.conf").write_text("# sans RESTIC_REPOSITORY\n", encoding="utf-8")
+    monkeypatch.setenv("SENTINEL_BACKUP_CONF", str(conf_dir))
+    repos = {r["id"]: r for r in auth["client"].get("/api/v1/backups/repos").json()["data"]}
+    assert repos["restic-nas"]["status"] == "unreachable"
+    assert "pas un dossier" in repos["restic-nas"]["detail"]
+    assert repos["b2-offsite"]["status"] == "unconfigured"
+    assert "RESTIC_REPOSITORY" in repos["b2-offsite"]["detail"]
+
+
 def test_backups_repos_statuses(auth, db):
     client = auth["client"]
     now = utcnow()

@@ -41,7 +41,7 @@ def _read(path: str) -> str:
 def test_les_cinq_ecrans_sont_declares_branches() -> None:
     app = _read("src/App.tsx")
     for route in CONNECTED_VIEWS:
-        assert f"activeRoute === '{route}'" in app, f"{route} absent du rendu App.tsx"
+        assert (f"effectiveRoute === '{route}'" in app or f"activeRoute === '{route}'" in app), f"{route} absent du rendu App.tsx"
     assert not os.path.exists(os.path.join(ROOT, "src/components/DemoDataBanner.tsx")), (
         "DemoDataBanner doit être supprimé"
     )

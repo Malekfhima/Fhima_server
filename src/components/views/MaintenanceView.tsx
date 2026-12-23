@@ -30,7 +30,7 @@ function jobStatusLabel(status: string): string {
   return status;
 }
 
-export function MaintenanceView() {
+export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
   const jobs = useApiData(() => api.getJobs(20), []);
   const stacks = useApiData(() => api.getDockerStacks(), []);
   const [pending, setPending] = useState<PendingAction>(null);
@@ -161,7 +161,8 @@ export function MaintenanceView() {
           </div>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !isAdmin}
+            title={!isAdmin ? 'Réservé à un administrateur' : undefined}
             onClick={() => setPending({ type: 'docker', scope: dockerScope })}
             className="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
           >
@@ -185,7 +186,8 @@ export function MaintenanceView() {
           </div>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !isAdmin}
+            title={!isAdmin ? 'Réservé à un administrateur' : undefined}
             onClick={() => setPending({ type: 'apt' })}
             className="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high disabled:opacity-40 disabled:cursor-not-allowed"
           >
@@ -209,7 +211,8 @@ export function MaintenanceView() {
           </div>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !isAdmin}
+            title={!isAdmin ? 'Réservé à un administrateur' : undefined}
             onClick={() => setPending({ type: 'journal' })}
             className="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high disabled:opacity-40 disabled:cursor-not-allowed"
           >
@@ -236,8 +239,14 @@ export function MaintenanceView() {
                 </span>
                 <button
                   type="button"
-                  disabled={busy || !stack.allowed}
-                  title={!stack.allowed ? 'Stack non autorisée' : `Mettre à jour ${stack.name}`}
+                  disabled={busy || !stack.allowed || !isAdmin}
+                  title={
+                    !isAdmin
+                      ? 'Réservé à un administrateur'
+                      : !stack.allowed
+                        ? 'Stack non autorisée'
+                        : `Mettre à jour ${stack.name}`
+                  }
                   onClick={() => setPending({ type: 'stack', stack: stack.name })}
                   className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline font-label text-label-sm hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
                 >

@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.db import get_db
-from app.deps import require_auth
+from app.deps import require_admin
 from app.models import AuditLog
 from app.utils import iso
 
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/audit", tags=["audit"])
 _RESULT_LABELS = {"success": "Succès", "warning": "Avertissement", "error": "Échec"}
 
 
-@router.get("", dependencies=[Depends(require_auth)])
+@router.get("", dependencies=[Depends(require_admin)])
 def list_audit(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),

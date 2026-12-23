@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.db import get_db
-from app.deps import AuthContext, client_ip, require_auth
+from app.deps import AuthContext, client_ip, require_admin, require_auth
 from app.errors import AppError
 from app.models import Alert
 from app.security.audit import write_audit
@@ -30,7 +30,7 @@ def list_alerts(include_acknowledged: bool = False, db: DbSession = Depends(get_
 def acknowledge_alert(
     alert_id: int,
     request: Request,
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     alert = db.get(Alert, alert_id)

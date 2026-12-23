@@ -1,8 +1,8 @@
 ================================================================================
 SENTINEL UBUNTU — DOCUMENTATION DU PROJET
 ================================================================================
-Version : 1.0.0
-Date    : 22 décembre 2026
+Version : 1.1.0
+Date    : 23 décembre 2026
 Langues : interface et backend en français ; code et API en anglais technique.
 
 --------------------------------------------------------------------------------
@@ -28,17 +28,23 @@ prédéfinies, alertes et notifications, journal d'audit.
 --------------------------------------------------------------------------------
 2. ÉTAT ACTUEL
 --------------------------------------------------------------------------------
-- Frontend : les 15 écrans existent, sont adaptés aux petits écrans (390 px)
+- Frontend : les 16 écrans existent, sont adaptés aux petits écrans (390 px)
   et au bureau (1440 px), et sont tous branchés sur l'API (/api/v1).
   Aucune donnée fictive n'est conservée : src/data/initialState.ts et
   src/components/DemoDataBanner.tsx sont supprimés.
 - Écrans branchés : overview, docker, services, disks, sites, maintenance,
-  backups, updates, tasks, files, commands, security, alerts, audit, settings.
+  backups, updates, tasks, files, commands, security, alerts, audit, settings,
+  users.
 - Disques, Sites, Sécurité, Tâches et Audit sont en lecture seule.
   Sauvegardes, Maintenance, Fichiers et Commandes exigent une confirmation
   avant toute action ou suppression.
-- Backend : complet et testé (136 tests, dont 25 vérifient le branchement
-  du frontend). Il fonctionne de façon autonome.
+- Comptes : rôles « admin » et « lecture seule ». L'écran Utilisateurs
+  (réservé aux administrateurs) crée, désactive, supprime et réinitialise
+  les mots de passe. TOTP s'active depuis Paramètres. Le backend contrôle
+  le rôle sur chaque route. Le dernier administrateur actif ne peut pas être
+  supprimé, désactivé ou rétrogradé.
+- Backend : complet et testé (175 tests, dont de nombreux tests vérifient
+  le branchement du frontend). Il fonctionne de façon autonome.
 - Pour ajouter une route : ajouter une méthode dans src/api/client.ts
   (cookie de session et jeton CSRF déjà gérés), puis appeler /api/v1/...
   avec les états chargement, erreur, liste vide et « non configuré ».
@@ -68,7 +74,8 @@ Racine du dépôt
       views/                 15 vues :
         OverviewView, DockerView, ServicesView, DisksView, SitesView,
         MaintenanceView, BackupsView, UpdatesView, TasksView, FilesView,
-        CommandsView, SecurityView, AlertsView, AuditView, SettingsView
+        CommandsView, SecurityView, AlertsView, AuditView, SettingsView,
+        UsersView
   backend/
     ARCHITECTURE.md          architecture et contrat d'API détaillés
     INSTALL.md               guide d'installation en production
@@ -79,6 +86,7 @@ Racine du dépôt
     migrations/              migrations de base de données
       env.py
       versions/751f292447d8_initial_schema.py
+      versions/a1b2c3d4e5f6_users_roles.py
     app/
       main.py                création de l'application FastAPI
       config.py              configuration lue dans l'environnement
@@ -99,7 +107,7 @@ Racine du dépôt
       docker-compose.proxy.yml   proxy Docker
       sudoers.sentinel           règles sudoers
       env.example                modèle de configuration
-    tests/                   136 tests pytest
+    tests/                   175 tests pytest
     .venv/                   environnement Python local (non versionné)
 
 --------------------------------------------------------------------------------
@@ -246,7 +254,7 @@ Production (Ubuntu 24.04) :
     la session expirée ou un compte temporairement bloqué.
   - L'écran de connexion se ferme après un 200 de /api/v1/auth/login avec
     un cookie sid et un jeton CSRF.
-- Écrans branchés : les 15 écrans. Docker et Services demandent une
+- Écrans branchés : les 16 écrans (dont Utilisateurs). Docker et Services demandent une
   confirmation avant arrêt ou redémarrage. Disques affiche « Indisponible »
   pour une donnée SMART absente ; Sécurité affiche « Indisponible » pour
   Fail2ban, les ports ou UFW absents. Les écrans en lecture (disks, sites,
@@ -259,6 +267,27 @@ Production (Ubuntu 24.04) :
   vérifiés par les tests (arguments validés, aucun joker sudoers).
 - Vérification après un rebuild : npm run build, puis .venv/bin/pytest dans
   backend/, puis une connexion sur le port 3000.
+- Comptes et rôles :
+  - Écran Utilisateurs (src/components/views/UsersView.tsx) : réservé aux
+    administrateurs. Création avec rôle admin ou lecture seule, activation ou
+    désactivation, réinitialisation du mot de passe, suppression. Chaque
+    opération demande une confirmation.
+  - Lecture seule : l'en-tête et la navigation masquent Fichiers, Commandes,
+    Audit et Utilisateurs ; les boutons d'action des autres écrans sont masqués
+    ou désactivés. Le backend refuse ces routes avec 403 FORBIDDEN.
+  - TOTP : carte « Double authentification (TOTP) » dans Paramètres. Elle
+    appelle GET /auth/totp/setup, affiche le secret, l'URI et les codes de
+    secours, puis POST /auth/totp/confirm.
+  - Le dernier administrateur actif ne peut pas être supprimé, désactivé ou
+    rétrogradé (HTTP 409 CONFLICT).
+- Sauvegardes : un dépôt sans exécution affiche « Non configuré » (fichier de
+  configuration absent ou RESTIC_REPOSITORY manquant) ou « Dépôt inaccessible »
+  (chemin local introuvable, non dossier ou permissions insuffisantes) avec la
+  raison. Sans dépôt configuré (BACKUP_REPOS vide), l'API renvoie meta.status
+  « unconfigured » et la raison, affichée dans l'écran.
+- Commandes : free, uptime et ip-addr ajoutées au catalogue. free et uptime
+  n'ont aucun paramètre. ip-addr accepte une interface en saisie libre, validée
+  par le serveur (aucun shell libre, arguments passés en liste avec shell=False).
 
 --------------------------------------------------------------------------------
 6. FRONTEND
@@ -338,7 +367,8 @@ SQLite par défaut, gérée par SQLAlchemy et Alembic.
 Production : /var/lib/sentinel/dashboard.db.
 
 Tables :
-  users             administrateur (mot de passe Argon2id, secret TOTP)
+  users             comptes (mot de passe Argon2id, secret TOTP, rôle admin
+                    ou readonly, actif ou désactivé)
   backup_codes      codes de secours hachés (usage unique)
   sessions          sessions serveur (jeton haché, expiration, IP, agent)
   login_attempts    tentatives de connexion (limitation + audit)
@@ -355,6 +385,8 @@ Migrations :
   cd backend
   .venv/bin/alembic upgrade head
   .venv/bin/alembic current
+  La migration a1b2c3d4e5f6 ajoute role et is_active à users ; les comptes
+  existants deviennent administrateurs (role = 'admin', is_active = 1).
 
 Purge automatique (toutes les heures) : échantillons > 24 h, agrégats 5 min
 > 7 j, agrégats 1 h > 30 j, tentatives de connexion > 7 j.
@@ -405,6 +437,14 @@ Points d'authentification côté navigateur :
     POST /api/v1/auth/totp/confirm                confirmation de l'enrôlement
     POST /api/v1/auth/backup-codes/regenerate     nouveaux codes de secours
     POST /api/v1/auth/password                    changement de mot de passe
+    GET  /api/v1/auth/me                          renvoie aussi role et is_active
+
+  Utilisateurs (administrateurs uniquement)
+    GET    /api/v1/users                          liste des comptes
+    POST   /api/v1/users                          créer un compte (username, password, role)
+    PATCH  /api/v1/users/{id}                     rôle et activation (is_active)
+    POST   /api/v1/users/{id}/reset-password      réinitialiser un mot de passe
+    DELETE /api/v1/users/{id}                     supprimer un compte (sauf dernier admin)
 
   Métriques et flux SSE
     GET  /api/v1/metrics/current                  instantané (CPU, load, RAM, swap, disques, température, réseau, uptime)
@@ -435,6 +475,8 @@ Points d'authentification côté navigateur :
 
   Exploration système (lecture seule)
     GET  /api/v1/backups/repos                    dépôts et état
+                                                  meta.status = unconfigured + reason
+                                                  si aucun dépôt (BACKUP_REPOS)
     GET  /api/v1/backups/runs                     historique des sauvegardes
     GET  /api/v1/updates                          paquets APT disponibles
     GET  /api/v1/storage/disks                    disques SMART et partitions
@@ -453,7 +495,9 @@ Points d'authentification côté navigateur :
     GET  /api/v1/commands                         catalogue et paramètres
     POST /api/v1/commands/run                     {"id": "...", "params": {...}}
     GET  /api/v1/commands/history?limit=50
-    Commandes : journalctl, df, docker-ps, ufw-status, tailscale-status.
+    Commandes : journalctl, df, docker-ps, ufw-status, tailscale-status,
+    free, uptime, ip-addr. ip-addr accepte un paramètre interface en saisie
+    libre validée par le serveur (motif ^[A-Za-z0-9_.:@-]{1,32}$).
 
   Alertes et paramètres
     GET  /api/v1/alerts?include_acknowledged=false
@@ -483,6 +527,15 @@ Points d'authentification côté navigateur :
   les tentatives pendant 15 min (HTTP 423 AUTH_LOCKED).
 - Contrôle d'accès : seule la connexion est publique. Toutes les autres routes
   exigent une session valide, y compris /health et /docs.
+- Rôles : admin (tout) et lecture seule (métriques et états). Le rôle lecture
+  seule n'a accès ni aux journaux (Docker, services, flux SSE logs), ni aux
+  fichiers, ni aux commandes, ni au journal d'audit, ni aux utilisateurs, ni
+  aux actions. Chaque route vérifie le rôle côté backend (HTTP 403 FORBIDDEN).
+  Les routes d'auto-service (me, mot de passe, TOTP) restent accessibles.
+  Un compte désactivé ne peut plus se connecter et ses sessions sont révoquées.
+- Telegram : les erreurs détaillent jeton refusé, chat introuvable, chat
+  invalide, bot bloqué ou erreur réseau. Le jeton n'apparaît jamais dans les
+  réponses, l'audit ou les journaux (URL masquée, journaux httpx coupés).
 - Listes blanches : services, stacks, partitions, dépôts, sites, commandes.
   Aucun shell libre, aucun exec dans un conteneur.
 - subprocess toujours appelé avec une liste d'arguments et shell=False.
@@ -541,7 +594,7 @@ bloquent les notifications, sauf les alertes critiques si
 --------------------------------------------------------------------------------
   cd backend
   .venv/bin/pytest
-Résultat attendu : 136 passed (dont 25 tests de branchement du frontend).
+Résultat attendu : 175 passed (dont de nombreux tests de branchement du frontend).
 
 Tests de branchement (backend/tests/test_frontend_branchement.py) :
   test_vite_proxy_point_bat_sur_backend    le proxy /api pointe sur le backend
@@ -592,6 +645,14 @@ Fichiers de test :
   tests/test_alerts.py           seuils, dédoublonnage, silence, notifications
   tests/test_system.py           sauvegardes, APT, disques, sécurité, sites, tâches
   tests/test_audit.py            journal d'audit, filtres, pagination
+  tests/test_notifications_telegram.py
+                                 erreurs Telegram explicites, aucun jeton dans
+                                 les réponses, l'audit ou les journaux
+  tests/test_users_roles.py      comptes, rôles, dernier admin, désactivation,
+                                 réinitialisation, migration Alembic
+  tests/test_frontend_admin_roles.py
+                                 écran Utilisateurs, TOTP, actions masquées en
+                                 lecture seule, sauvegardes, commandes
 
 --------------------------------------------------------------------------------
 14. DÉPLOIEMENT EN PRODUCTION

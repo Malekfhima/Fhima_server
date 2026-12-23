@@ -62,7 +62,7 @@ def _all_frontend_sources() -> list[str]:
 def test_les_neuf_ecrans_sont_rendus_par_app() -> None:
     app = _read("src/App.tsx")
     for route in REST_VIEWS:
-        assert f"activeRoute === '{route}'" in app, f"{route} absent du rendu App.tsx"
+        assert (f"effectiveRoute === '{route}'" in app or f"activeRoute === '{route}'" in app), f"{route} absent du rendu App.tsx"
 
 
 def test_client_expose_les_routes_des_neuf_ecrans() -> None:

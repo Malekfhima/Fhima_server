@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session as DbSession
 
 from app.db import get_db
-from app.deps import AuthContext, client_ip, require_auth
+from app.deps import AuthContext, client_ip, require_admin, require_auth
 from app.errors import AppError
 from app.integrations import systemd
 from app.schemas.settings import ConfirmRequest
@@ -44,7 +44,7 @@ def restart_service(
     name: str,
     payload: ConfirmRequest,
     request: Request,
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     systemd.unit_for(name)
@@ -82,7 +82,7 @@ def restart_service(
 def get_service_logs(
     name: str,
     lines: int = 100,
-    _auth: AuthContext = Depends(require_auth),
+    _auth: AuthContext = Depends(require_admin),
 ) -> dict:
     systemd.unit_for(name)
     lines = max(10, min(int(lines), 500))

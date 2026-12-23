@@ -3,12 +3,42 @@
 export interface AuthUser {
   id: number;
   username: string;
+  role: 'admin' | 'readonly' | string;
+  is_active?: boolean;
+  totp_enabled?: boolean;
 }
 
 export interface SessionResponse {
   user: AuthUser;
   csrf_token: string;
   totp_enabled: boolean;
+}
+
+export interface UserDto {
+  id: number;
+  username: string;
+  role: 'admin' | 'readonly' | string;
+  role_label: string;
+  is_active: boolean;
+  totp_enabled: boolean;
+  created_at: string;
+}
+
+export interface UserCreateRequest {
+  username: string;
+  password: string;
+  role: 'admin' | 'readonly';
+}
+
+export interface UserUpdateRequest {
+  role?: 'admin' | 'readonly';
+  is_active?: boolean;
+}
+
+export interface TotpSetupDto {
+  secret: string;
+  secret_uri: string;
+  backup_codes: string[];
 }
 
 export interface MetricsPartition {
@@ -312,12 +342,14 @@ export interface FileListResponse {
 
 export interface CommandParamDto {
   name: string;
-  type: 'enum' | 'integer' | string;
+  type: 'enum' | 'integer' | 'string' | string;
   required: boolean;
   choices?: string[];
   min?: number;
   max?: number;
   default?: number;
+  pattern?: string;
+  max_length?: number;
 }
 
 export interface CommandCatalogItemDto {
@@ -343,6 +375,8 @@ export interface ApiMeta {
   count?: number;
   status?: string;
   warning?: string;
+  label?: string;
+  reason?: string;
   [key: string]: unknown;
 }
 

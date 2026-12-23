@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.config import get_settings
 from app.db import get_db
-from app.deps import AuthContext, client_ip, require_auth
+from app.deps import AuthContext, client_ip, require_admin
 from app.errors import AppError
 from app.integrations.sudo_runner import run_script
 from app.models import BackupRun
@@ -123,7 +123,7 @@ def _fail(db: DbSession, auth: AuthContext, request: Request, action: str, targe
 def docker_prune(
     payload: PruneRequest,
     request: Request,
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     try:
@@ -152,7 +152,7 @@ def docker_prune(
 def apt_purge(
     payload: ConfirmRequest,
     request: Request,
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     try:
@@ -176,7 +176,7 @@ def apt_purge(
 def journal_vacuum(
     payload: ConfirmRequest,
     request: Request,
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     try:
@@ -201,7 +201,7 @@ def stack_update(
     stack: str,
     payload: ConfirmRequest,
     request: Request,
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     try:
@@ -233,7 +233,7 @@ def stack_update(
 def backup_run(
     payload: BackupRunRequest,
     request: Request,
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     target = payload.repo or ""

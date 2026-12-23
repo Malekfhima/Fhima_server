@@ -1,7 +1,10 @@
 """Sauvegardes : dépôts configurés et historique des exécutions."""
 from __future__ import annotations
 
+import os
+import re
 from datetime import timedelta
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
@@ -18,19 +21,89 @@ router = APIRouter(prefix="/backups", tags=["backups"], dependencies=[Depends(re
 
 _RUN_LABELS = {"success": "Réussie", "failed": "Échouée", "running": "En cours"}
 
+_REPOSITORY_LINE = re.compile(r"^\s*RESTIC_REPOSITORY=(.*)$")
+
+
+def _backup_conf_dir() -> Path:
+    return Path(os.environ.get("SENTINEL_BACKUP_CONF", "/etc/sentinel/backup.d"))
+
+
+def _repo_repository(conf_file: Path) -> str | None:
+    """Lit RESTIC_REPOSITORY dans le fichier de configuration du dépôt."""
+    try:
+        text = conf_file.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    for line in text.splitlines():
+        match = _REPOSITORY_LINE.match(line)
+        if match:
+            value = match.group(1).strip().strip('"').strip("'")
+            return value or None
+    return None
+
+
+def repo_access(repo: str) -> tuple[str, str | None]:
+    """Indique si un dépôt est configuré et accessible.
+
+    Retourne (état, raison) :
+      - ("unconfigured", raison) : fichier de configuration absent ou incomplet ;
+      - ("unreachable", raison) : dépôt local introuvable ou illisible ;
+      - ("ok", None) : dépôt configuré et accessible (ou distant non vérifiable).
+    """
+    conf_file = _backup_conf_dir() / f"{repo}.conf"
+    if not conf_file.is_file():
+        return "unconfigured", (
+            f"Dépôt non configuré : fichier de configuration absent ({conf_file})."
+        )
+    repository = _repo_repository(conf_file)
+    if not repository:
+        return "unconfigured", (
+            f"Dépôt non configuré : RESTIC_REPOSITORY est absent de {conf_file}."
+        )
+    # Les dépôts distants (s3:, b2:, rclone:, rest:, sftp:, etc.) ne sont pas
+    # vérifiables par une simple lecture locale.
+    if not repository.startswith("/") and not repository.startswith("."):
+        return "ok", None
+    target = Path(repository)
+    if not target.exists():
+        return "unreachable", f"Dépôt inaccessible : chemin introuvable ({repository})."
+    if not target.is_dir():
+        return "unreachable", f"Dépôt inaccessible : le chemin n'est pas un dossier ({repository})."
+    if not os.access(target, os.R_OK | os.W_OK):
+        return "unreachable", f"Dépôt inaccessible : permissions insuffisantes ({repository})."
+    return "ok", None
+
 
 @router.get("/repos")
 def list_repos(db: DbSession = Depends(get_db)) -> dict:
     threshold = int(settings_store.get_value(db, "restore_test_max_days") or 7)
     now = utcnow()
+    repos = get_settings().backup_repos_list
+    if not repos:
+        return {
+            "data": [],
+            "meta": {
+                "status": "unconfigured",
+                "label": "Non configuré",
+                "reason": "Aucun dépôt de sauvegarde configuré (variable BACKUP_REPOS).",
+            },
+        }
+
     data: list[dict] = []
-    for repo in get_settings().backup_repos_list:
+    for repo in repos:
         last = db.scalar(
             select(BackupRun).where(BackupRun.target == repo).order_by(BackupRun.ts.desc()).limit(1)
         )
         if last is None:
-            status, label = "unconfigured", "Aucune sauvegarde"
-            detail = "Aucune exécution enregistrée."
+            access, reason = repo_access(repo)
+            if access == "unreachable":
+                status, label = "unreachable", "Dépôt inaccessible"
+                detail = reason or "Dépôt inaccessible."
+            else:
+                status, label = "unconfigured", "Non configuré"
+                detail = reason or (
+                    "Aucune sauvegarde enregistrée. Vérifiez que le dépôt est initialisé (restic init)."
+                )
         elif last.status == "success" and (now - last.ts) <= timedelta(days=threshold):
             status, label = "active", "Actif"
             detail = f"Dernière sauvegarde réussie le {iso(last.ts)}."
@@ -51,7 +124,7 @@ def list_repos(db: DbSession = Depends(get_db)) -> dict:
                 "last_status": last.status if last else None,
             }
         )
-    return {"data": data}
+    return {"data": data, "meta": {"status": "ok"}}
 
 
 @router.get("/runs")

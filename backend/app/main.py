@@ -30,6 +30,7 @@ from app.routers import (
     storage,
     tasks,
     updates,
+    users,
 )
 from app.routers import settings as settings_router
 from app.services import alerts_engine
@@ -136,6 +137,7 @@ def create_app() -> FastAPI:
         alerts,
         settings_router,
         audit,
+        users,
     )
     for module in routers:
         app.include_router(module.router, prefix=API_PREFIX)

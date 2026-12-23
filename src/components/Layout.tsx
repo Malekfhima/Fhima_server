@@ -24,6 +24,7 @@ import {
   Sun,
   Terminal,
   UserCheck,
+  Users,
   Wrench,
   X,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ interface LayoutProps {
   serviceCount: number | null;
   onLogout: () => void;
   username: string;
+  role: string;
   children: React.ReactNode;
 }
 
@@ -49,6 +51,7 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   badge?: number;
   badgeTone?: 'neutral' | 'warning' | 'danger';
+  adminOnly?: boolean;
 }
 
 export function Layout({
@@ -62,8 +65,11 @@ export function Layout({
   serviceCount,
   onLogout,
   username,
+  role,
   children,
 }: LayoutProps) {
+  const isAdmin = role === 'admin';
+  const roleLabel = isAdmin ? 'Administrateur' : 'Lecture seule';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
@@ -119,8 +125,8 @@ export function Layout({
           badgeTone: 'warning',
         },
         { id: 'tasks', label: 'Tâches', icon: CalendarClock },
-        { id: 'files', label: 'Fichiers', icon: Folder },
-        { id: 'commands', label: 'Commandes', icon: Terminal },
+        { id: 'files', label: 'Fichiers', icon: Folder, adminOnly: true },
+        { id: 'commands', label: 'Commandes', icon: Terminal, adminOnly: true },
       ],
     },
     {
@@ -135,12 +141,15 @@ export function Layout({
             activeAlertCount !== null && activeAlertCount > 0 ? activeAlertCount : undefined,
           badgeTone: 'danger',
         },
-        { id: 'audit', label: 'Audit', icon: ScrollText },
+        { id: 'audit', label: 'Audit', icon: ScrollText, adminOnly: true },
       ],
     },
     {
       dividerTop: true,
-      items: [{ id: 'settings', label: 'Paramètres', icon: Settings }],
+      items: [
+        { id: 'settings', label: 'Paramètres', icon: Settings },
+        { id: 'users', label: 'Utilisateurs', icon: Users, adminOnly: true },
+      ],
     },
   ];
 
@@ -200,7 +209,7 @@ export function Layout({
               {username}
             </div>
             <div className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Administrateur
+              {roleLabel}
             </div>
           </div>
           <button
@@ -214,17 +223,19 @@ export function Layout({
             <Settings className="w-3.5 h-3.5" aria-hidden={true} />
             <span>Paramètres &amp; notifications</span>
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setUserMenuOpen(false);
-              onNavigate('audit');
-            }}
-            className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-left font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-          >
-            <ScrollText className="w-3.5 h-3.5" aria-hidden={true} />
-            <span>Journal d&apos;audit</span>
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setUserMenuOpen(false);
+                onNavigate('audit');
+              }}
+              className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-left font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+            >
+              <ScrollText className="w-3.5 h-3.5" aria-hidden={true} />
+              <span>Journal d&apos;audit</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -291,7 +302,7 @@ export function Layout({
                   {group.title}
                 </span>
               )}
-              {group.items.map((item) => {
+              {group.items.filter((item) => !item.adminOnly || isAdmin).map((item) => {
                 const Icon = item.icon;
                 const isActive = activeRoute === item.id;
                 return (

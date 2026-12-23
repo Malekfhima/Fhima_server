@@ -105,8 +105,11 @@ def reset_state():
     try:
         for model in _RESET_MODELS:
             db.query(model).delete()
+        db.query(User).filter(User.username != ADMIN_USERNAME).delete()
         user = db.query(User).filter_by(username=ADMIN_USERNAME).one()
         user.password_hash = _ADMIN_HASH
+        user.role = "admin"
+        user.is_active = True
         user.totp_enabled = False
         user.totp_secret = None
         user.totp_last_counter = None

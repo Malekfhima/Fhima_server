@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session as DbSession
 
 from app.db import get_db
-from app.deps import AuthContext, client_ip, require_auth
+from app.deps import AuthContext, client_ip, require_admin
 from app.errors import AppError
 from app.schemas.files import FolderCreateRequest
 from app.security.audit import write_audit
@@ -15,13 +15,13 @@ from app.services import files as files_service
 router = APIRouter(prefix="/files", tags=["files"])
 
 
-@router.get("", dependencies=[Depends(require_auth)])
+@router.get("", dependencies=[Depends(require_admin)])
 def list_files(path: str = Query(default="", max_length=1024)) -> dict:
     result = files_service.list_directory(path)
     return {"data": result["entries"], "meta": {"path": result["path"]}}
 
 
-@router.get("/download", dependencies=[Depends(require_auth)])
+@router.get("/download", dependencies=[Depends(require_admin)])
 def download_file(path: str = Query(min_length=1, max_length=1024)) -> FileResponse:
     target = files_service.safe_resolve(path)
     if not target.exists() or target.is_symlink():
@@ -39,7 +39,7 @@ def download_file(path: str = Query(min_length=1, max_length=1024)) -> FileRespo
 def create_folder(
     payload: FolderCreateRequest,
     request: Request,
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     try:
@@ -75,7 +75,7 @@ def upload_files(
     request: Request,
     path: str = Query(default="", max_length=1024),
     files: list[UploadFile] = File(...),
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     try:
@@ -110,7 +110,7 @@ def upload_files(
 def delete_file(
     request: Request,
     path: str = Query(min_length=1, max_length=1024),
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_admin),
     db: DbSession = Depends(get_db),
 ) -> dict:
     try:
