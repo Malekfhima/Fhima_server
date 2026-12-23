@@ -534,8 +534,10 @@ Points d'authentification côté navigateur :
   Les routes d'auto-service (me, mot de passe, TOTP) restent accessibles.
   Un compte désactivé ne peut plus se connecter et ses sessions sont révoquées.
 - Telegram : les erreurs détaillent jeton refusé, chat introuvable, chat
-  invalide, bot bloqué ou erreur réseau. Le jeton n'apparaît jamais dans les
-  réponses, l'audit ou les journaux (URL masquée, journaux httpx coupés).
+  invalide, bot bloqué ou erreur réseau. Une erreur de configuration (jeton
+  refusé, chat introuvable) renvoie 422 VALIDATION_ERROR ; une panne réseau
+  ou Telegram renvoie 502 SOURCE_UNAVAILABLE. Le jeton n'apparaît jamais dans
+  les réponses, l'audit ou les journaux (URL masquée, journaux httpx coupés).
 - Listes blanches : services, stacks, partitions, dépôts, sites, commandes.
   Aucun shell libre, aucun exec dans un conteneur.
 - subprocess toujours appelé avec une liste d'arguments et shell=False.

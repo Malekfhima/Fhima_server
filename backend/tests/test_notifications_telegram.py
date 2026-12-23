@@ -51,18 +51,28 @@ def _assert_no_token(text: str):
 
 
 @pytest.mark.parametrize(
-    ("status", "body", "expected"),
+    ("status", "body", "expected", "expected_status", "expected_code"),
     [
-        (401, {"ok": False, "error_code": 401, "description": "Unauthorized"}, "Jeton Telegram refusé"),
+        (
+            401,
+            {"ok": False, "error_code": 401, "description": "Unauthorized"},
+            "Jeton Telegram refusé",
+            422,
+            "VALIDATION_ERROR",
+        ),
         (
             400,
             {"ok": False, "error_code": 400, "description": "Bad Request: chat not found"},
             "Chat Telegram introuvable",
+            422,
+            "VALIDATION_ERROR",
         ),
         (
             400,
             {"ok": False, "error_code": 400, "description": "Bad Request: chat_id is empty"},
             "Chat Telegram invalide",
+            422,
+            "VALIDATION_ERROR",
         ),
         (
             403,
@@ -72,15 +82,21 @@ def _assert_no_token(text: str):
                 "description": f"Forbidden: bot was blocked (token {TOKEN})",
             },
             "bloqué",
+            422,
+            "VALIDATION_ERROR",
         ),
         (
             500,
             {"ok": False, "error_code": 500, "description": f"Internal error for bot{TOKEN}"},
             "Échec de l'envoi Telegram",
+            502,
+            "SOURCE_UNAVAILABLE",
         ),
     ],
 )
-def test_telegram_http_errors_are_explicit_and_redacted(auth, db, monkeypatch, status, body, expected):
+def test_telegram_http_errors_are_explicit_and_redacted(
+    auth, db, monkeypatch, status, body, expected, expected_status, expected_code
+):
     _configure_telegram(auth)
 
     def _post(url, **kwargs):
@@ -88,9 +104,9 @@ def test_telegram_http_errors_are_explicit_and_redacted(auth, db, monkeypatch, s
 
     monkeypatch.setattr(notify.httpx, "post", _post)
     response = _call_test(auth)
-    assert response.status_code == 502
+    assert response.status_code == expected_status
     error = response.json()["error"]
-    assert error["code"] == "SOURCE_UNAVAILABLE"
+    assert error["code"] == expected_code
     assert expected in error["message"]
     _assert_no_token(response.text)
 

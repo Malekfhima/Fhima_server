@@ -352,6 +352,10 @@ export function SettingsView({ isAdmin = true }: { isAdmin?: boolean }) {
                   autoComplete="off"
                   className="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline font-mono text-mono-sm focus:border-accent focus:outline-none"
                 />
+                <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Ouvrez le bot dans Telegram et envoyez /start. Le chat_id est un nombre (négatif
+                  pour un groupe, ex. -100…). Enregistrez avant de tester.
+                </span>
               </label>
 
               <label className="flex flex-col gap-gutter-xs">

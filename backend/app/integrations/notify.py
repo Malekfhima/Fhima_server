@@ -31,8 +31,13 @@ def _redact(text: str, secret: str) -> str:
     return _TOKEN_IN_URL.sub("bot***", cleaned)
 
 
-def _telegram_error(status_code: int, body: object, token: str) -> str:
-    """Traduit la réponse d'erreur de l'API Telegram en message utile."""
+def _telegram_error(status_code: int, body: object, token: str) -> tuple[str, int, str]:
+    """Traduit la réponse d'erreur de l'API Telegram en (message, statut HTTP, code).
+
+    Une erreur de configuration (jeton refusé, chat introuvable) renvoie 422 :
+    le serveur a bien joint Telegram. Seules les pannes réseau ou Telegram
+    renvoient 502.
+    """
     description = ""
     error_code = status_code
     if isinstance(body, dict):
@@ -45,16 +50,33 @@ def _telegram_error(status_code: int, body: object, token: str) -> str:
     description = _redact(description, token).strip()
     lowered = description.lower()
     if "chat not found" in lowered or "chat not found" in lowered.replace("_", " "):
-        return "Chat Telegram introuvable. Vérifiez le chat_id."
+        return (
+            "Chat Telegram introuvable. Envoyez /start au bot depuis ce chat, "
+            "puis vérifiez le chat_id. Pour un groupe, le chat_id est négatif (ex. -100…).",
+            422,
+            "VALIDATION_ERROR",
+        )
     if error_code == 401 or "unauthorized" in lowered or "invalid token" in lowered:
-        return "Jeton Telegram refusé. Vérifiez le jeton du bot."
+        return (
+            "Jeton Telegram refusé. Vérifiez le jeton du bot.",
+            422,
+            "VALIDATION_ERROR",
+        )
     if "blocked" in lowered:
-        return "Le bot Telegram a été bloqué par le destinataire."
+        return (
+            "Le bot Telegram a été bloqué par le destinataire.",
+            422,
+            "VALIDATION_ERROR",
+        )
     if "chat_id" in lowered or "chat id" in lowered:
-        return "Chat Telegram invalide. Vérifiez le chat_id."
+        return (
+            "Chat Telegram invalide. Vérifiez le chat_id.",
+            422,
+            "VALIDATION_ERROR",
+        )
     if description:
-        return f"Échec de l'envoi Telegram : {description[:200]}"
-    return f"Échec de l'envoi Telegram (code HTTP {status_code})."
+        return (f"Échec de l'envoi Telegram : {description[:200]}", 502, "SOURCE_UNAVAILABLE")
+    return (f"Échec de l'envoi Telegram (code HTTP {status_code}).", 502, "SOURCE_UNAVAILABLE")
 
 
 def _channel_config(db: DbSession, channel: str) -> dict:
@@ -105,11 +127,8 @@ def send_notification(db: DbSession, channel: str, title: str, message: str) -> 
                 body = response.json()
             except ValueError:
                 body = None
-            raise AppError(
-                502,
-                "SOURCE_UNAVAILABLE",
-                _telegram_error(response.status_code, body, token),
-            )
+            message, api_status, api_code = _telegram_error(response.status_code, body, token)
+            raise AppError(api_status, api_code, message)
         return
 
     if channel == "discord":
