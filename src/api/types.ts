@@ -340,6 +340,21 @@ export interface FileListResponse {
   meta: ApiMeta | undefined;
 }
 
+export interface FileTextDto extends FileEntryDto {
+  content: string;
+  sha256: string;
+}
+
+export type MetricsHistoryRange = '24h' | '7d' | '30d';
+
+export interface MetricsHistoryPoint {
+  ts: string;
+  avg: number;
+  min: number;
+  max: number;
+  count: number;
+}
+
 export interface CommandParamDto {
   name: string;
   type: 'enum' | 'integer' | 'string' | string;

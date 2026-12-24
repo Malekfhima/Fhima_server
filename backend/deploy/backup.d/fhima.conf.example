@@ -1,0 +1,15 @@
+# /etc/sentinel/backup.d/fhima.conf — root:root 0600
+# Copier puis adapter. Ne jamais committer ce fichier.
+# Destination restic : À COMPLÉTER (exemple local ci-dessous à remplacer).
+
+# Dépôt restic (chemin local, s3:..., b2:..., sftp:..., etc.)
+RESTIC_REPOSITORY="/srv/backups/restic-fhima"
+
+# Mot de passe restic : fichier root 0600, jamais dans le code ni dans ce dépôt.
+RESTIC_PASSWORD_FILE="/etc/sentinel/restic-password"
+
+# Source sauvegardée : le dossier personnel /home/fhima.
+BACKUP_PATHS=(/home/fhima)
+
+# Fichier témoin restauré par backup-restore-test.sh dans un dossier temporaire.
+RESTORE_WITNESS="/home/fhima/sentinel-witness.txt"

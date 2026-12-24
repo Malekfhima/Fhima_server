@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useHashRoute } from './hooks/useHashRoute';
 import { useNavCounts } from './hooks/useNavCounts';
 import { useMetricsStream } from './hooks/useMetricsStream';
 import { useOverviewSummary } from './hooks/useOverviewSummary';
@@ -43,7 +44,7 @@ export default function App() {
   const [sessionLoaded, setSessionLoaded] = useState(false);
   const [loginNotice, setLoginNotice] = useState<string | null>(null);
   const [darkMode, setDarkMode] = useState<boolean>(loadDarkMode);
-  const [activeRoute, setActiveRoute] = useState<RouteId>('overview');
+  const [activeRoute, setActiveRoute] = useHashRoute();
 
   useEffect(() => {
     const root = document.documentElement;
@@ -77,9 +78,10 @@ export default function App() {
         if (cancelled) return;
         if (err instanceof ApiError && err.code === 'AUTH_LOCKED') {
           setLoginNotice('Le compte est temporairement bloqué après plusieurs tentatives échouées.');
-        } else {
-          setSessionLoaded(true);
+        } else if (err instanceof ApiError && err.code === 'NETWORK_ERROR') {
+          setLoginNotice(err.message);
         }
+        setSessionLoaded(true);
       });
     return () => {
       cancelled = true;
@@ -87,15 +89,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!sessionLoaded || session) return undefined;
+    if (!session) return undefined;
     const off = onSessionExpired(() => {
       setSession(null);
       setLoginNotice(
-        'Session expirée. Vous êtes redirigé vers l’écran de connexion. Si le problème persiste, vérifiez que le backend est démarré.'
+        'Votre session a expiré. Reconnectez-vous pour continuer.'
       );
     });
     return () => off();
-  }, [session, sessionLoaded]);
+  }, [session]);
 
   const handleLoginSuccess = useCallback((sess: SessionResponse) => {
     setSession(sess.user);
@@ -110,7 +112,7 @@ export default function App() {
       setActiveRoute('overview');
       setLoginNotice('Vous êtes déconnecté.');
     }
-  }, []);
+  }, [setActiveRoute]);
 
   const isAdmin = session?.role === 'admin';
 
@@ -121,7 +123,7 @@ export default function App() {
       setActiveRoute(route);
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [isAdmin]);
+  }, [isAdmin, setActiveRoute]);
 
   const effectiveRoute: RouteId =
     !isAdmin && ADMIN_ROUTES.includes(activeRoute) ? 'overview' : activeRoute;
@@ -180,7 +182,7 @@ export default function App() {
           {effectiveRoute === 'files' && isAdmin && <FilesView />}
           {effectiveRoute === 'commands' && isAdmin && <CommandsView onNavigate={handleNavigate} />}
           {effectiveRoute === 'security' && <SecurityView />}
-          {effectiveRoute === 'alerts' && <AlertsView onNavigate={handleNavigate} isAdmin={!!isAdmin} />}
+          {effectiveRoute === 'alerts' && <AlertsView onNavigate={handleNavigate} isAdmin={!!isAdmin} onChanged={navCounts.refresh} />}
           {effectiveRoute === 'audit' && isAdmin && <AuditView />}
           {effectiveRoute === 'settings' && <SettingsView isAdmin={!!isAdmin} />}
           {effectiveRoute === 'users' && isAdmin && <UsersView />}

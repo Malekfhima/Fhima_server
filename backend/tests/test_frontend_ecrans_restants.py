@@ -222,9 +222,11 @@ def test_scripts_root_sans_argument_libre_et_couverts_par_sudoers() -> None:
         "svc-restart.sh",
         "docker-maintenance.sh",
         "backup-run.sh",
+        "backup-restore-test.sh",
         "apt-purge.sh",
         "journal-vacuum.sh",
         "ufw-status.sh",
+        "fail2ban-status.sh",
         "tailscale-status.sh",
     ]
     for name in allowed:

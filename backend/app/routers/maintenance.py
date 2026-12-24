@@ -48,6 +48,22 @@ def _make_script_worker(script: str, args: list[str], fail_message: str, timeout
     return worker
 
 
+def _resolve_backup_repo(payload: BackupRunRequest) -> tuple[str, str]:
+    """Valide le dépôt demandé et retourne (repo, cible d'audit)."""
+    allowed = get_settings().backup_repos_list
+    if not allowed:
+        raise AppError(409, "NOT_CONFIGURED", "Aucun dépôt de sauvegarde configuré.")
+    repo = payload.repo
+    if repo is None:
+        if len(allowed) == 1:
+            repo = allowed[0]
+        else:
+            raise AppError(422, "VALIDATION_ERROR", "Précisez le dépôt de sauvegarde.")
+    if repo not in allowed:
+        raise AppError(404, "NOT_FOUND", "Dépôt de sauvegarde inconnu.")
+    return repo, repo
+
+
 def _make_backup_worker(repo: str):
     def worker(db: DbSession, job, progress) -> dict:
         run = BackupRun(target=repo, status="running", message="Sauvegarde en cours…")
@@ -64,15 +80,22 @@ def _make_backup_worker(repo: str):
             db.commit()
             raise
         run.duration_s = int(time.monotonic() - started)
+        output = ((proc.stdout or "") + (proc.stderr or "")).strip()
         if proc.returncode != 0:
             run.status = "failed"
-            run.message = f"Code retour {proc.returncode}"
+            run.message = (
+                f"Dépôt « {repo} » non configuré sur le serveur (/etc/sentinel/backup.d/{repo}.conf absent)"
+                if proc.returncode == 66
+                else f"Code retour {proc.returncode}"
+            )
+            if output:
+                run.message = f"{run.message} : {output[-500:]}"
             db.commit()
             raise AppError(
                 502,
                 "SOURCE_UNAVAILABLE",
                 "Échec de la sauvegarde.",
-                {"exit_code": proc.returncode},
+                {"exit_code": proc.returncode, "output": output[-1000:]},
             )
         run.status = "success"
         run.message = "Sauvegarde terminée"
@@ -238,18 +261,7 @@ def backup_run(
 ) -> dict:
     target = payload.repo or ""
     try:
-        allowed = get_settings().backup_repos_list
-        if not allowed:
-            raise AppError(409, "NOT_CONFIGURED", "Aucun dépôt de sauvegarde configuré.")
-        repo = payload.repo
-        if repo is None:
-            if len(allowed) == 1:
-                repo = allowed[0]
-            else:
-                raise AppError(422, "VALIDATION_ERROR", "Précisez le dépôt de sauvegarde.")
-        target = repo
-        if repo not in allowed:
-            raise AppError(404, "NOT_FOUND", "Dépôt de sauvegarde inconnu.")
+        repo, target = _resolve_backup_repo(payload)
         _require_confirm(payload.confirm, "Confirmation requise pour lancer une sauvegarde.")
         job = start_job(
             db,
@@ -266,6 +278,47 @@ def backup_run(
         db,
         category="Sauvegardes",
         action="backup_run",
+        target=repo,
+        result="success",
+        actor=auth.user.username,
+        ip=client_ip(request),
+    )
+    db.commit()
+    return {"data": job_public(job)}
+
+
+@router.post("/backups/restore-test", status_code=status.HTTP_202_ACCEPTED)
+def backup_restore_test(
+    payload: BackupRunRequest,
+    request: Request,
+    auth: AuthContext = Depends(require_admin),
+    db: DbSession = Depends(get_db),
+) -> dict:
+    """Test de restauration d'un fichier témoin dans un dossier temporaire."""
+    target = payload.repo or ""
+    try:
+        repo, target = _resolve_backup_repo(payload)
+        _require_confirm(payload.confirm, "Confirmation requise pour tester la restauration.")
+        job = start_job(
+            db,
+            type_="backup_restore_test",
+            target=repo,
+            lock_key=f"backup-restore-test:{repo}",
+            actor=auth.user.username,
+            worker=_make_script_worker(
+                "backup-restore-test.sh",
+                [repo],
+                "Échec du test de restauration.",
+                timeout=1800,
+            ),
+        )
+    except AppError as exc:
+        _fail(db, auth, request, "backup_restore_test", target, exc)
+        raise
+    write_audit(
+        db,
+        category="Sauvegardes",
+        action="restore_test",
         target=repo,
         result="success",
         actor=auth.user.username,

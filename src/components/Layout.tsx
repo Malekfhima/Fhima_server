@@ -15,12 +15,11 @@ import {
   HardDrive,
   Menu,
   Moon,
-  RotateCcw,
+  LogOut,
   ScrollText,
   Server,
   Settings,
   ShieldAlert,
-  ShieldCheck,
   Sun,
   Terminal,
   UserCheck,
@@ -70,6 +69,11 @@ export function Layout({
 }: LayoutProps) {
   const isAdmin = role === 'admin';
   const roleLabel = isAdmin ? 'Administrateur' : 'Lecture seule';
+  // Terminal ttyd sur le même hôte, port 8443 (HTTPS), nouvel onglet.
+  const terminalUrl =
+    typeof window !== 'undefined'
+      ? `https://${window.location.hostname}:8443`
+      : 'https://localhost:8443';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
@@ -153,6 +157,13 @@ export function Layout({
     },
   ];
 
+  const activeGroup = groups.find((group) => group.items.some((item) => item.id === activeRoute));
+  const activeItem = activeGroup?.items.find((item) => item.id === activeRoute);
+
+  useEffect(() => {
+    if (activeItem) document.title = `${activeItem.label} · Sentinel`;
+  }, [activeItem?.label]);
+
   const handleSelect = (id: RouteId) => {
     onNavigate(id);
     setMobileMenuOpen(false);
@@ -168,8 +179,21 @@ export function Layout({
         >
           <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
           <span className="font-label text-label-sm">
-            Attention · {activeAlertCount} {activeAlertCount > 1 ? 'alertes' : 'alerte'}
+            {activeAlertCount} {activeAlertCount > 1 ? 'alertes' : 'alerte'}
           </span>
+        </button>
+      );
+    }
+    if (activeAlertCount === null) {
+      // État inconnu (chargement ou source en erreur) : ne pas annoncer « aucune alerte ».
+      return (
+        <button
+          type="button"
+          onClick={() => onNavigate('alerts')}
+          className="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap"
+        >
+          <Bell className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
+          <span className="font-label text-label-sm">Alertes : —</span>
         </button>
       );
     }
@@ -180,7 +204,7 @@ export function Layout({
         className={`shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-success-container dark:bg-dark-success-container text-light-on-success-container dark:text-dark-on-success-container border border-success/40 hover:opacity-90 transition-opacity duration-state-change whitespace-nowrap ${compact ? 'py-1' : ''}`}
       >
         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
-        <span className="font-label text-label-sm">Nominal · 0 alerte</span>
+        <span className="font-label text-label-sm">Aucune alerte</span>
       </button>
     );
   };
@@ -244,7 +268,7 @@ export function Layout({
             }}
             className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-left font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high border-t border-light-outline-variant dark:border-dark-outline-variant pt-1.5 mt-0.5"
           >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden={true} />
+            <LogOut className="w-3.5 h-3.5" aria-hidden={true} />
             <span>Se déconnecter</span>
           </button>
         </div>
@@ -311,7 +335,7 @@ export function Layout({
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => handleSelect(item.id)}
-                    className={`w-full flex items-center justify-between gap-gutter-sm px-gutter-sm py-1.5 rounded font-label text-label-md transition-colors duration-state-change whitespace-nowrap ${
+                    className={`w-full flex items-center justify-between gap-gutter-sm px-gutter-sm py-1.5 rounded-md font-label text-[13px] leading-5 transition-colors duration-state-change whitespace-nowrap ${
                       isActive
                         ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
                         : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface'
@@ -344,19 +368,27 @@ export function Layout({
                   </button>
                 );
               })}
+              {group.title === 'Opérations' && isAdmin && (
+                <a
+                  href={terminalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center justify-between gap-gutter-sm px-gutter-sm py-1.5 rounded-md font-label text-[13px] leading-5 transition-colors duration-state-change whitespace-nowrap text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface"
+                >
+                  <span className="flex items-center gap-gutter-sm min-w-0">
+                    <Terminal className="w-4 h-4 shrink-0" aria-hidden={true} />
+                    <span className="truncate">Terminal</span>
+                  </span>
+                </a>
+              )}
             </div>
           ))}
         </nav>
       </div>
 
-      <div className="p-gutter-md border-t border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs shrink-0">
-        <div className="flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" aria-hidden={true} />
-          <span className="font-label text-label-sm">Session authentifiée</span>
-        </div>
-        <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          {username}
-        </span>
+      <div className="px-gutter-md py-gutter-sm border-t border-light-outline dark:border-dark-outline flex flex-col shrink-0">
+        <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface truncate">{username}</span>
+        <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{roleLabel}</span>
       </div>
     </>
   );
@@ -401,6 +433,7 @@ export function Layout({
             </button>
 
             <div className="flex items-center gap-gutter-xs shrink-0">
+              {renderAlertBadge(true)}
               <button
                 type="button"
                 onClick={onToggleTheme}
@@ -417,31 +450,29 @@ export function Layout({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-gutter-sm">
-            {renderAlertBadge(true)}
-          </div>
         </header>
 
         {/* En-tête ordinateur (1440 px) */}
         <header className="hidden lg:flex sticky top-0 z-30 min-h-[56px] px-page-margin-mobile lg:px-page-margin py-gutter-xs bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline flex-wrap items-center justify-between gap-gutter-sm">
           <div className="flex flex-wrap items-center gap-gutter-md min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Ouvrir la navigation"
-              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-            >
-              <Menu className="w-4 h-4" aria-hidden={true} />
-            </button>
+            <nav aria-label="Emplacement" className="flex items-center gap-gutter-sm font-label text-label-lg whitespace-nowrap">
+              {activeGroup?.title && activeGroup.title !== activeItem?.label && (
+                <>
+                  <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {activeGroup.title}
+                  </span>
+                  <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
+                    /
+                  </span>
+                </>
+              )}
+              <span className="text-light-on-surface dark:text-dark-on-surface">{activeItem?.label}</span>
+            </nav>
 
-            <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">
-              Sentinel
-            </span>
-
-            {renderAlertBadge()}
           </div>
 
           <div className="flex flex-wrap items-center gap-gutter-sm">
+            {renderAlertBadge()}
             <button
               type="button"
               onClick={onToggleTheme}
@@ -459,7 +490,7 @@ export function Layout({
           </div>
         </header>
 
-        <main className="flex-1 p-page-margin-mobile lg:p-page-margin pb-24 lg:pb-page-margin flex flex-col gap-gutter-md lg:gap-section max-w-[1200px] w-full">
+        <main className="flex-1 p-page-margin-mobile lg:p-page-margin pb-24 lg:pb-page-margin flex flex-col gap-gutter-md lg:gap-section max-w-[1440px] w-full mx-auto">
           {children}
         </main>
       </div>

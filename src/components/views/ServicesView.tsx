@@ -1,12 +1,15 @@
-import { useState } from 'react';
-import { CheckCircle2, Cpu, RotateCw, Terminal, X, XCircle, AlertTriangle } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { CheckCircle2, RotateCw, Terminal, XCircle, AlertTriangle } from 'lucide-react';
 import { api } from '../../api/client';
 import { LogsDto, ServiceDto } from '../../api/types';
 import { FeedbackState } from '../../types/sentinel';
 import { ConfirmModal } from '../ConfirmModal';
 import { FeedbackBanner } from '../FeedbackBanner';
+import { LogsDialog } from '../LogsDialog';
+import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { errorMessage, useApiData } from '../../hooks/useApiData';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 function statusLabel(status: string): string {
   if (status === 'active') return 'Actif';
@@ -27,6 +30,9 @@ export function ServicesView({ isAdmin = true }: { isAdmin?: boolean }) {
     error: string | null;
     data: LogsDto | null;
   } | null>(null);
+
+  useAutoRefresh(services.reload, 30000);
+  const closeLogs = useCallback(() => setLogs(null), []);
 
   const openLogs = async (service: ServiceDto) => {
     setLogs({ service, loading: true, error: null, data: null });
@@ -56,22 +62,16 @@ export function ServicesView({ isAdmin = true }: { isAdmin?: boolean }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Services système
-          </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <PageHeader
+        title="Services système"
+        description={
+          <>
             Unités systemd autorisées : état, redémarrage confirmé et journaux.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <Cpu className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-          <span>
-            {services.data ? `systemd · ${list.length} unité(s) suivie(s)` : 'API /api/v1/services'}
-          </span>
-        </span>
-      </div>
+          </>
+        }
+        onRefresh={services.reload}
+        refreshing={services.loading}
+      />
 
       <FeedbackBanner feedback={feedback} onClose={() => setFeedback(null)} />
 
@@ -177,48 +177,16 @@ export function ServicesView({ isAdmin = true }: { isAdmin?: boolean }) {
         </section>
       )}
 
+
       {logs && (
-        <section className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-sm">
-          <header className="flex items-center justify-between gap-gutter-sm">
-            <div className="flex flex-col min-w-0">
-              <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                Journaux · <span className="font-mono">{logs.service.unit}</span>
-              </h2>
-              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                GET /api/v1/services/{logs.service.id}/logs?lines=100
-              </span>
-            </div>
-            <div className="flex items-center gap-gutter-xs shrink-0">
-              <button
-                type="button"
-                onClick={() => void openLogs(logs.service)}
-                className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline font-label text-label-sm hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-              >
-                <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Actualiser</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setLogs(null)}
-                aria-label="Fermer les journaux"
-                className="p-1.5 rounded border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-              >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          </header>
-          {logs.loading ? (
-            <LoadingState label="Chargement des journaux…" />
-          ) : logs.error ? (
-            <ErrorState message={logs.error} onRetry={() => void openLogs(logs.service)} />
-          ) : logs.data && logs.data.lines.length > 0 ? (
-            <pre className="max-h-80 overflow-auto p-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm whitespace-pre-wrap break-words text-light-on-surface dark:text-dark-on-surface">
-              {logs.data.lines.join('\n')}
-            </pre>
-          ) : (
-            <EmptyState message="Aucune ligne de journal pour ce service." />
-          )}
-        </section>
+        <LogsDialog
+          name={logs.service.unit}
+          loading={logs.loading}
+          error={logs.error}
+          data={logs.data}
+          onReload={() => void openLogs(logs.service)}
+          onClose={closeLogs}
+        />
       )}
 
       <ConfirmModal

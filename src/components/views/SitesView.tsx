@@ -1,5 +1,6 @@
-import { CheckCircle2, Eye, MinusCircle, XCircle } from 'lucide-react';
+import { CheckCircle2, MinusCircle, XCircle } from 'lucide-react';
 import { api } from '../../api/client';
+import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { useApiData } from '../../hooks/useApiData';
 import { formatNumberFr } from '../../lib/format';
@@ -27,20 +28,16 @@ export function SitesView() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Sites &amp; TLS
-          </h1>
-          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <PageHeader
+        title="Sites & TLS"
+        description={
+          <>
             Disponibilité HTTP/HTTPS, temps de réponse et expiration des certificats TLS. Consultation seule.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <Eye className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-          <span>GET /api/v1/sites · lecture seule</span>
-        </span>
-      </div>
+          </>
+        }
+        onRefresh={sites.reload}
+        refreshing={sites.loading}
+      />
 
       {sites.loading && !sites.data ? (
         <LoadingState label="Chargement des sites…" />

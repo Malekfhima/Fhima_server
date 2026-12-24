@@ -1,11 +1,14 @@
 """Contrôles de sécurité de l'hôte : SSH, Fail2ban, ports, pare-feu."""
 from __future__ import annotations
 
+import logging
 import re
 import subprocess
 
 from app.errors import AppError
 from app.integrations.sudo_runner import run_script
+
+logger = logging.getLogger("sentinel.hostsec")
 
 
 def _run(argv: list[str], timeout: int = 15) -> subprocess.CompletedProcess | None:
@@ -30,44 +33,49 @@ def ssh_failures_24h() -> int | None:
     return count
 
 
-def fail2ban_status() -> dict | None:
-    proc = _run(["fail2ban-client", "status"])
-    if proc is None or proc.returncode != 0:
+def _probe(script: str) -> str | None:
+    """Sortie d'un script root en lecture seule, ou None avec la cause dans le journal."""
+    try:
+        proc = run_script(script, [], timeout=15)
+    except AppError as exc:
+        logger.warning("%s : %s", script, exc.message)
         return None
-    jails: list[str] = []
-    for line in proc.stdout.splitlines():
-        if "Jail list:" in line:
-            jails = [j.strip() for j in line.split("Jail list:", 1)[1].split(",") if j.strip()]
-    result = []
-    for jail in jails:
-        jail_proc = _run(["fail2ban-client", "status", jail])
-        if jail_proc is None or jail_proc.returncode != 0:
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip()[-300:]
+        logger.warning("%s : code %s : %s", script, proc.returncode, detail)
+        return None
+    return proc.stdout
+
+
+def _int_after_colon(line: str) -> int:
+    value = line.split(":", 1)[1].strip()
+    return int(value) if value.isdigit() else 0
+
+
+def fail2ban_status() -> dict | None:
+    output = _probe("fail2ban-status.sh")
+    if output is None:
+        return None
+    jails: list[dict] = []
+    for line in output.splitlines():
+        if "Status for the jail:" in line:
+            jails.append(
+                {
+                    "jail": line.split(":", 1)[1].strip(),
+                    "currently_banned": 0,
+                    "total_banned": 0,
+                    "banned_ips": [],
+                }
+            )
+        elif not jails:
             continue
-        banned: list[str] = []
-        currently_banned = 0
-        total_banned = 0
-        for line in jail_proc.stdout.splitlines():
-            if "Banned IP list:" in line:
-                banned = line.split(":", 1)[1].split()
-            elif "Currently banned:" in line:
-                try:
-                    currently_banned = int(line.split(":", 1)[1].strip())
-                except ValueError:
-                    pass
-            elif "Total banned:" in line:
-                try:
-                    total_banned = int(line.split(":", 1)[1].strip())
-                except ValueError:
-                    pass
-        result.append(
-            {
-                "jail": jail,
-                "currently_banned": currently_banned,
-                "total_banned": total_banned,
-                "banned_ips": banned[:100],
-            }
-        )
-    return {"jails": result}
+        elif "Banned IP list:" in line:
+            jails[-1]["banned_ips"] = line.split(":", 1)[1].split()[:100]
+        elif "Currently banned:" in line:
+            jails[-1]["currently_banned"] = _int_after_colon(line)
+        elif "Total banned:" in line:
+            jails[-1]["total_banned"] = _int_after_colon(line)
+    return {"jails": jails}
 
 
 def open_ports() -> list[dict] | None:
@@ -106,16 +114,13 @@ def open_ports() -> list[dict] | None:
 
 
 def ufw_status() -> dict | None:
-    try:
-        proc = run_script("ufw-status.sh", [], timeout=15)
-    except AppError:
-        return None
-    if proc.returncode != 0:
+    output = _probe("ufw-status.sh")
+    if output is None:
         return None
     status = "unknown"
     default = ""
     rules: list[str] = []
-    for line in proc.stdout.splitlines():
+    for line in output.splitlines():
         stripped = line.strip()
         if stripped.startswith("Status:"):
             status = stripped.split(":", 1)[1].strip().lower()

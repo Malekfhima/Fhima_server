@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { HardDrive, RotateCw, ScrollText, ShieldCheck, Trash2, Wrench } from 'lucide-react';
+import { HardDrive, RotateCw, ScrollText, Trash2, Wrench } from 'lucide-react';
 import { api } from '../../api/client';
 import { JobDto } from '../../api/types';
 import { FeedbackState } from '../../types/sentinel';
 import { ConfirmModal } from '../ConfirmModal';
 import { FeedbackBanner } from '../FeedbackBanner';
+import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { errorMessage, useApiData } from '../../hooks/useApiData';
 import { formatDateTimeFr } from '../../lib/format';
@@ -113,20 +114,16 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Maintenance
-          </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <PageHeader
+        title="Maintenance"
+        description={
+          <>
             Opérations de nettoyage et mises à jour de stacks. Chaque exécution demande confirmation et est auditée.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <ShieldCheck className="w-3.5 h-3.5 text-success" aria-hidden="true" />
-          <span>Scripts root validés · sans argument libre</span>
-        </span>
-      </div>
+          </>
+        }
+        onRefresh={jobs.reload}
+        refreshing={jobs.loading}
+      />
 
       <FeedbackBanner feedback={feedback} onClose={() => setFeedback(null)} />
 
@@ -137,11 +134,8 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
               <span className="font-title text-title-sm">Cache &amp; images Docker</span>
               <HardDrive className="w-4 h-4 text-warning shrink-0" aria-hidden="true" />
             </div>
-            <span className="font-mono text-mono-lg tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Indisponible
-            </span>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Taille récupérable non fournie par l’API. Choisissez une portée puis confirmez.
+              Supprime les images inutilisées et le cache de construction. Taille récupérable : Indisponible.
             </p>
             <div className="flex flex-col gap-gutter-xs">
               <label htmlFor="docker-scope" className="font-label text-label-sm">
@@ -177,11 +171,8 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
               <span className="font-title text-title-sm">Cache des paquets APT</span>
               <Wrench className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
             </div>
-            <span className="font-mono text-mono-lg tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Indisponible
-            </span>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Taille du cache non fournie par l’API. La purge vide le cache APT.
+              Vide le cache des paquets téléchargés. Taille : Indisponible.
             </p>
           </div>
           <button
@@ -202,11 +193,8 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
               <span className="font-title text-title-sm">Journaux systemd</span>
               <ScrollText className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
             </div>
-            <span className="font-mono text-mono-lg tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Indisponible
-            </span>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Taille du journal non fournie par l’API. La rotation vise 250 Mo (variable SENTINEL_JOURNAL_MAX_SIZE).
+              Supprime les plus anciennes entrées. Taille : Indisponible. La rotation vise 250 Mo (variable SENTINEL_JOURNAL_MAX_SIZE).
             </p>
           </div>
           <button
@@ -262,14 +250,6 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
       <section className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-md">
         <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
           <h2 className="font-title text-title-sm">Tâches de maintenance récentes</h2>
-          <button
-            type="button"
-            onClick={jobs.reload}
-            className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded border border-light-outline dark:border-dark-outline font-label text-label-sm"
-          >
-            <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Actualiser</span>
-          </button>
         </div>
         {jobs.loading && !jobs.data ? (
           <LoadingState label="Chargement des tâches…" />

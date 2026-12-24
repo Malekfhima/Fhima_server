@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface ConfirmModalProps {
@@ -24,6 +24,8 @@ export function ConfirmModal({
   onConfirm,
   onClose,
 }: ConfirmModalProps) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -32,6 +34,14 @@ export function ConfirmModal({
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, onClose]);
+
+  // Le focus entre dans la fenêtre sur « Annuler », puis revient à l'élément d'origine.
+  useEffect(() => {
+    if (!open) return undefined;
+    const previous = document.activeElement as HTMLElement | null;
+    cancelRef.current?.focus();
+    return () => previous?.focus?.();
+  }, [open]);
 
   if (!open) return null;
 
@@ -68,7 +78,7 @@ export function ConfirmModal({
 
         <div className="flex flex-col gap-gutter-sm">
           <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-            Cible : <span className="font-mono text-mono-sm break-all">{target}</span>
+            Cible : <span className="font-mono text-mono-sm break-all line-clamp-6">{target}</span>
           </p>
           <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
             {consequence}
@@ -77,6 +87,7 @@ export function ConfirmModal({
 
         <footer className="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
           <button
+            ref={cancelRef}
             type="button"
             onClick={onClose}
             className="px-gutter-md py-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-lg hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change whitespace-nowrap shrink-0"

@@ -100,7 +100,7 @@ def test_job_failure_is_recorded(auth, fake_script):
     job = response.json()["data"]
     assert job["status"] == "failed"
     assert job["message"] == "Échec du nettoyage Docker."
-    assert job["result"] == {"code": "SOURCE_UNAVAILABLE"}
+    assert job["result"] == {"code": "SOURCE_UNAVAILABLE", "details": {"exit_code": 1}}
 
 
 def test_apt_and_journal_tasks(auth, fake_script):

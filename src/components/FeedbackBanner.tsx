@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import { FeedbackState } from '../types/sentinel';
 
@@ -7,6 +8,15 @@ interface FeedbackBannerProps {
 }
 
 export function FeedbackBanner({ feedback, onClose }: FeedbackBannerProps) {
+  // Les succès et informations se ferment seuls ; les erreurs restent jusqu'à lecture.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!feedback || feedback.tone === 'error' || feedback.tone === 'warning') return undefined;
+    const timer = window.setTimeout(() => closeRef.current(), 6000);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
   if (!feedback) return null;
 
   const toneClasses: Record<FeedbackState['tone'], string> = {
@@ -40,8 +50,8 @@ export function FeedbackBanner({ feedback, onClose }: FeedbackBannerProps) {
 
   return (
     <div
-      role="status"
-      className={`flex items-center justify-between gap-gutter-md p-gutter-md rounded border ${toneClasses[feedback.tone]}`}
+      role={feedback.tone === 'error' ? 'alert' : 'status'}
+      className={`fixed z-40 right-gutter-md left-gutter-md sm:left-auto sm:w-[420px] bottom-20 lg:bottom-gutter-lg max-h-[50vh] overflow-y-auto shadow-xl flex items-center justify-between gap-gutter-md p-gutter-md rounded border ${toneClasses[feedback.tone]}`}
     >
       <div className="flex items-center gap-gutter-sm min-w-0">
         <Icon className={`w-4 h-4 shrink-0 ${iconColor}`} aria-hidden="true" />

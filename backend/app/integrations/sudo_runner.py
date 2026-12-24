@@ -13,9 +13,11 @@ ALLOWED_SCRIPTS: set[str] = {
     "svc-restart.sh",
     "docker-maintenance.sh",
     "backup-run.sh",
+    "backup-restore-test.sh",
     "apt-purge.sh",
     "journal-vacuum.sh",
     "ufw-status.sh",
+    "fail2ban-status.sh",
     "tailscale-status.sh",
 }
 

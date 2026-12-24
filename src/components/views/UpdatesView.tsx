@@ -1,6 +1,7 @@
-import { AlertTriangle, Eye, Package, RotateCw, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, Package, RotateCw, ShieldAlert } from 'lucide-react';
 import { api } from '../../api/client';
 import { AptPackageDto } from '../../api/types';
+import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { useApiData } from '../../hooks/useApiData';
 
@@ -13,21 +14,16 @@ export function UpdatesView() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Mises à jour
-          </h1>
-          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Paquets APT en attente, correctifs de sécurité et statut de redémarrage. Consultation
-            seule.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <Eye className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-          <span>Consultation seule · API /api/v1/updates</span>
-        </span>
-      </div>
+      <PageHeader
+        title="Mises à jour"
+        description={
+          <>
+            Paquets APT en attente, correctifs de sécurité et statut de redémarrage. Consultation seule.
+          </>
+        }
+        onRefresh={updates.reload}
+        refreshing={updates.loading}
+      />
 
       {updates.loading && !updates.data ? (
         <LoadingState label="Chargement des mises à jour…" />
@@ -79,24 +75,24 @@ export function UpdatesView() {
                 {summary.status === 'ok' ? 'Statut : ok' : `Statut : ${summary.status}`}
               </span>
             </article>
-            <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-warning/50 flex flex-col gap-gutter-xs">
+            <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
               <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Correctifs de sécurité
               </span>
-              <span className="font-mono text-mono-lg tabular-nums text-warning">
+              <span className={`font-mono text-mono-lg tabular-nums ${summary.security_count > 0 ? 'text-warning' : ''}`}>
                 {summary.security_count}
               </span>
-              <span className="inline-flex items-center gap-gutter-xs text-warning font-label text-label-sm">
+              <span className="inline-flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
                 <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Classification security</span>
+                <span>{summary.security_count > 0 ? 'À installer en priorité' : 'Aucun en attente'}</span>
               </span>
             </article>
             <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
               <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Redémarrage
               </span>
-              <span className="font-mono text-mono-lg text-warning">
-                {summary.reboot_required ? 'Requis' : 'Aucun'}
+              <span className={`font-mono text-mono-lg ${summary.reboot_required ? 'text-warning' : ''}`}>
+                {summary.reboot_required ? 'Requis' : 'Non requis'}
               </span>
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 /var/run/reboot-required

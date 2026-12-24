@@ -6,9 +6,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import get_settings
-from app.db import configure
+from app.db import configure, new_session
 from app.deps import require_auth
 from app.errors import register_exception_handlers
 from app.routers import (
@@ -34,9 +35,12 @@ from app.routers import (
 )
 from app.routers import settings as settings_router
 from app.services import alerts_engine
+from app.services import jobs as jobs_service
 from app.services import metrics as metrics_service
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+
+logger = logging.getLogger("sentinel")
 
 API_PREFIX = "/api/v1"
 
@@ -58,6 +62,20 @@ _DOCS_HTML = """<!doctype html>
 """
 
 
+def _recover_jobs() -> None:
+    db = new_session()
+    try:
+        count = jobs_service.recover_interrupted(db)
+        if count:
+            logger.warning("%d tâche(s) interrompue(s) par le redémarrage", count)
+    except SQLAlchemyError:
+        # Base non migrée : le démarrage continue, /health signale l'état réel.
+        logger.exception("Nettoyage des tâches interrompues impossible")
+        db.rollback()
+    finally:
+        db.close()
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     if settings.app_env == "production":
@@ -72,6 +90,7 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        _recover_jobs()
         threads: list = []
         if settings.collector_enabled:
             collector = metrics_service.Collector()

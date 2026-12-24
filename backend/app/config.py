@@ -24,7 +24,7 @@ class Settings(BaseSettings):
 
     docker_proxy_url: str = "http://127.0.0.1:2375"
 
-    uploads_root: str = "/srv/uploads"
+    uploads_root: str = "/home/fhima"
     max_upload_mb: int = 2048
     uploads_quota_gb: int = 50
 

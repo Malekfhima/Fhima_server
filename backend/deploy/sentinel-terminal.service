@@ -1,0 +1,14 @@
+[Unit]
+Description=Terminal web Sentinel (ttyd, publié par Tailscale Serve sur 8443)
+After=network.target
+
+[Service]
+# Écoute locale uniquement : Tailscale Serve ajoute le HTTPS et limite l'accès au tailnet.
+# root est nécessaire à /bin/login, qui demande un compte Linux et son mot de passe.
+# -W : saisie autorisée (ttyd est en lecture seule par défaut) ; -O : même origine exigée.
+ExecStart=/usr/bin/ttyd -i 127.0.0.1 -p 7682 -W -O -m 5 /bin/login
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

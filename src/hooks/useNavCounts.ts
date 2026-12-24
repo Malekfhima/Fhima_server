@@ -16,7 +16,7 @@ const REFRESH_MS = 60000;
  * conteneurs, services). Une source en erreur reste à null : aucune valeur
  * inventée n'est affichée.
  */
-export function useNavCounts(enabled: boolean): NavCounts {
+export function useNavCounts(enabled: boolean): NavCounts & { refresh: () => void } {
   const [counts, setCounts] = useState<NavCounts>(EMPTY_COUNTS);
   const [tick, setTick] = useState(0);
 
@@ -63,5 +63,5 @@ export function useNavCounts(enabled: boolean): NavCounts {
     };
   }, [enabled, tick]);
 
-  return counts;
+  return { ...counts, refresh };
 }

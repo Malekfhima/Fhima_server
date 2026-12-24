@@ -1,7 +1,7 @@
 ================================================================================
 SENTINEL UBUNTU — DOCUMENTATION DU PROJET
 ================================================================================
-Version : 1.1.0
+Version : 1.2.0
 Date    : 23 décembre 2026
 Langues : interface et backend en français ; code et API en anglais technique.
 
@@ -43,7 +43,26 @@ prédéfinies, alertes et notifications, journal d'audit.
   les mots de passe. TOTP s'active depuis Paramètres. Le backend contrôle
   le rôle sur chaque route. Le dernier administrateur actif ne peut pas être
   supprimé, désactivé ou rétrogradé.
-- Backend : complet et testé (175 tests, dont de nombreux tests vérifient
+- Fichiers (administrateurs uniquement) : racine UPLOADS_ROOT=/home/fhima.
+  Arborescence dépliable chargée dossier par dossier, recherche récursive,
+  taille et date. Tout élément commençant par « . » est masqué et refusé
+  (liste, recherche, téléchargement, envoi, renommage, suppression, aperçu,
+  édition). Envoi de fichiers et de dossiers, renommage, téléchargement,
+  suppression confirmée. Aperçu et édition des fichiers texte de moins de
+  1 Mo avec détection de modification concurrente (SHA-256). « .. », liens
+  symboliques et sorties de racine sont refusés.
+- Terminal : bouton « Terminal » visible par les administrateurs uniquement.
+  Il ouvre https://<même hôte>:8443 dans un nouvel onglet (service
+  sentinel-terminal, installé par backend/deploy/install-terminal.sh). Aucun champ de commande libre dans le backend.
+- Sauvegardes : source /home/fhima. Destination restic à compléter dans
+  /etc/sentinel/backup.d/fhima.conf. Lancement manuel et quotidien (timer
+  systemd à 02:30), rétention 7 jours / 4 semaines / 6 mois, test de
+  restauration d'un fichier témoin dans un dossier temporaire, alerte si la
+  dernière réussite date de plus de 36 heures. Mot de passe restic dans
+  /etc/sentinel/restic-password (root, 0600), jamais dans le code.
+- Historique : graphiques CPU, RAM et réseau sur la vue d'ensemble pour
+  Direct, 24 h, 7 j et 30 j, à partir de /api/v1/metrics/history.
+- Backend : complet et testé (196 tests, dont de nombreux tests vérifient
   le branchement du frontend). Il fonctionne de façon autonome.
 - Pour ajouter une route : ajouter une méthode dans src/api/client.ts
   (cookie de session et jeton CSRF déjà gérés), puis appeler /api/v1/...
@@ -99,15 +118,23 @@ Racine du dépôt
       models/                tables SQLAlchemy
       schemas/               schémas Pydantic
       routers/               routes REST et SSE
-      services/              métriques, alertes, tâches, fichiers, commandes
+      services/              métriques, alertes, tâches, fichiers, commandes,
+                             sauvegardes (dernière réussite, marqueur timer)
       integrations/          Docker proxy, systemd, scripts, APT, SMART, etc.
-    scripts/                 7 scripts root autorisés par sudoers
+    scripts/                 8 scripts root autorisés par sudoers
+      backup-run.sh            sauvegarde restic + rétention + marqueur
+      backup-restore-test.sh   test de restauration d'un fichier témoin
+      ...                      svc-restart, docker-maintenance, apt-purge,
+                               journal-vacuum, ufw-status, tailscale-status
     deploy/
-      sentinel-backend.service   unité systemd
+      sentinel-backend.service   unité systemd du backend
+      sentinel-backup.service    unité de sauvegarde quotidienne
+      sentinel-backup.timer      timer systemd quotidien (02:30)
       docker-compose.proxy.yml   proxy Docker
-      sudoers.sentinel           règles sudoers
+      backup.d/fhima.conf.example modèle de dépôt restic (source /home/fhima)
+      sudoers.sentinel           règles sudoers exactes
       env.example                modèle de configuration
-    tests/                   175 tests pytest
+    tests/                   196 tests pytest
     .venv/                   environnement Python local (non versionné)
 
 --------------------------------------------------------------------------------
@@ -338,14 +365,18 @@ Variables principales :
   SESSION_TTL_HOURS        durée de session (défaut : 12)
   COOKIE_SECURE            true en production, false en essai HTTP local
   DOCKER_PROXY_URL         http://127.0.0.1:2375
-  UPLOADS_ROOT             /srv/uploads
+  UPLOADS_ROOT             /home/fhima (racine de l'explorateur de fichiers)
   MAX_UPLOAD_MB            taille max par fichier (défaut : 2048)
   UPLOADS_QUOTA_GB         quota global (défaut : 50)
   ALLOWED_STACKS           immich,traefik,nextcloud
   ALLOWED_SERVICES         ssh,docker,tailscaled,ufw
   ALLOWED_PARTITIONS       /,/var/lib/docker,/mnt/nas-data
   MONITORED_SITES          URLs séparées par des virgules
-  BACKUP_REPOS             noms de dépôts séparés par des virgules
+  BACKUP_REPOS             noms de dépôts séparés par des virgules (défaut prod : fhima)
+  SENTINEL_BACKUP_CONF     dossier des configurations de dépôts
+                            (/etc/sentinel/backup.d)
+  SENTINEL_BACKUP_STATUS_DIR dossier des marqueurs du timer
+                            (/var/lib/sentinel/backups)
   HEARTBEAT_URL            URL de surveillance externe (facultatif)
   HEARTBEAT_INTERVAL_S     période du signal (défaut : 60)
   METRICS_INTERVAL_S       période de collecte (défaut : 5)
@@ -449,6 +480,7 @@ Points d'authentification côté navigateur :
   Métriques et flux SSE
     GET  /api/v1/metrics/current                  instantané (CPU, load, RAM, swap, disques, température, réseau, uptime)
     GET  /api/v1/metrics/history?range=24h|7d|30d&metric=cpu_pct
+        métriques : cpu_pct, ram_pct, swap_pct, load1, temp_c, net_rx_bps, net_tx_bps
     GET  /api/v1/events/metrics                   SSE métriques (une poussée toutes les 5 s)
     GET  /api/v1/events/logs?source=journal|docker&unit=...&container=...&tail=...
     GET  /api/v1/events/jobs/{job_id}             SSE progression d'une tâche
@@ -484,12 +516,25 @@ Points d'authentification côté navigateur :
     GET  /api/v1/sites                            sites, latence, expiration TLS
     GET  /api/v1/tasks                            timers systemd et cron
 
-  Fichiers (confinés à UPLOADS_ROOT)
-    GET    /api/v1/files?path=...                 liste d'un dossier
+  Fichiers (confinés à UPLOADS_ROOT=/home/fhima, administrateurs uniquement)
+    GET    /api/v1/files?path=...                 liste d'un dossier (meta path/root/relative_path)
+    GET    /api/v1/files/search?path=...&q=...    recherche récursive par nom
     POST   /api/v1/files/folders                  {"path": "...", "name": "..."}
-    POST   /api/v1/files/upload?path=...          fichiers multipart (champ "files")
+    POST   /api/v1/files/upload?path=...          fichiers multipart (champs "files" et "paths"
+                                                  pour un dossier ; chemins relatifs validés)
+    POST   /api/v1/files/rename                   {"path": "...", "new_name": "..."}
+    GET    /api/v1/files/content?path=...         aperçu texte < 1 Mo + sha256
+    PUT    /api/v1/files/content                  {"path", "content", "expected_sha256"}
+                                                  (409 CONFLICT si modification concurrente)
     GET    /api/v1/files/download?path=...        téléchargement
     DELETE /api/v1/files?path=...                 suppression
+    Tout chemin contenant un élément commençant par « . » est masqué et
+    refusé partout ; « .. », liens symboliques et sorties de racine refusés.
+
+  Sauvegardes (suite)
+    POST /api/v1/maintenance/backups/run          {"repo": "...", "confirm": true} sauvegarde
+    POST /api/v1/maintenance/backups/restore-test {"repo": "...", "confirm": true}
+                                                  test de restauration d'un fichier témoin
 
   Commandes prédéfinies
     GET  /api/v1/commands                         catalogue et paramètres
@@ -542,7 +587,18 @@ Points d'authentification côté navigateur :
   Aucun shell libre, aucun exec dans un conteneur.
 - subprocess toujours appelé avec une liste d'arguments et shell=False.
 - Fichiers : refus de « .. », des liens symboliques, des chemins hors racine ;
-  quota global et taille maximale par fichier ; aucune exécution.
+  tout élément commençant par « . » est masqué et refusé (liste, recherche,
+  téléchargement, envoi, renommage, suppression, aperçu, édition) ;
+  quota global et taille maximale par fichier ; aperçu/édition limités aux
+  fichiers texte UTF-8 de moins de 1 Mo, avec contrôle SHA-256 contre les
+  modifications concurrentes (409 CONFLICT) ; aucune exécution.
+- Terminal : lien admin vers ttyd sur https://<même hôte>:8443, nouvel onglet
+  (noopener noreferrer). Aucun champ de commande libre dans le backend :
+  seules les commandes prédéfinies validées existent.
+- Sauvegardes : mot de passe restic dans /etc/sentinel/restic-password
+  (root:root 0600) référencé par RESTIC_PASSWORD_FILE ; les scripts vérifient
+  l'état 0 600. Aucun secret dans le code. Les scripts et fichiers Compose
+  exécutés en root vivent sous /opt/sentinel (jamais sous /home/fhima).
 - Docker : passe uniquement par docker-socket-proxy sur 127.0.0.1, avec
   CONTAINERS=1, POST=0, ALLOW_START=1, ALLOW_STOP=1, ALLOW_RESTARTS=1.
 - Secrets : les jetons Telegram, webhooks Discord et mots de passe SMTP sont
@@ -563,7 +619,11 @@ Ils sont autorisés un par un dans /etc/sudoers.d/sentinel, sans joker.
   docker-maintenance.sh prune-cache                docker builder prune -af
   docker-maintenance.sh prune-all                  les deux
   docker-maintenance.sh stack-update <stack>       compose pull + up -d
-  backup-run.sh <repo>                             sauvegarde restic
+  backup-run.sh <repo>                             sauvegarde restic (source /home/fhima),
+                                                   rétention 7 j / 4 sem. / 6 mois,
+                                                   marqueur de dernière réussite
+  backup-restore-test.sh <repo>                    restauration d'un fichier témoin
+                                                   dans un dossier temporaire puis suppression
   apt-purge.sh                                     apt-get clean
   journal-vacuum.sh                                journalctl --vacuum-size=250M
   ufw-status.sh                                    ufw status verbose
@@ -572,6 +632,8 @@ Ils sont autorisés un par un dans /etc/sudoers.d/sentinel, sans joker.
 Le backend valide aussi chaque argument avant l'appel (sudo_runner.py).
 Sans root ou hors production, ENABLE_SUDO=false exécute le script directement.
 Le service systemd n'active pas NoNewPrivileges, car sudo en a besoin.
+RestrictAddressFamilies inclut AF_NETLINK, requis par ip addr show et
+ufw-status.sh (sinon code retour 1).
 
 --------------------------------------------------------------------------------
 12. TÂCHES DE FOND ET ALERTES
@@ -584,7 +646,10 @@ Boucles démarrées au démarrage du serveur :
 Alertes créées automatiquement :
   - disque au-dessus du seuil (défaut 85 %) ;
   - RAM au-dessus du seuil (défaut 90 %) ;
-  - service de la liste blanche arrêté (gravité critique).
+  - service de la liste blanche arrêté (gravité critique) ;
+  - sauvegarde sans réussite depuis plus de 36 heures (gravité warning,
+    alerte backup:<repo>). La dernière réussite vient de la base (lancement
+    manuel) ou du marqueur écrit par le timer quotidien.
 Une alerte active n'est pas dupliquée. Elle est résolue quand la condition
 disparaît. Les nouvelles alertes sont notifiées sur Telegram, Discord et
 e-mail selon les canaux configurés. Les périodes de silence (ex. 22:00–07:00)
@@ -596,7 +661,7 @@ bloquent les notifications, sauf les alertes critiques si
 --------------------------------------------------------------------------------
   cd backend
   .venv/bin/pytest
-Résultat attendu : 175 passed (dont de nombreux tests de branchement du frontend).
+Résultat attendu : 204 passed (dont de nombreux tests de branchement du frontend).
 
 Tests de branchement (backend/tests/test_frontend_branchement.py) :
   test_vite_proxy_point_bat_sur_backend    le proxy /api pointe sur le backend
@@ -642,7 +707,14 @@ Fichiers de test :
   tests/test_docker.py           stacks, actions autorisées, contournements
   tests/test_services.py         liste blanche, redémarrage, journaux
   tests/test_maintenance.py      tâches de fond, verrou anti-doublon, scripts
-  tests/test_files.py            confinement, traversées, liens, quota, taille
+  tests/test_files.py            confinement, traversées, liens, quota, taille,
+                                 éléments cachés, envoi de dossiers, renommage,
+                                 recherche, aperçu/édition et concurrence
+  tests/test_backups_history.py  marqueur timer, test de restauration, alerte
+                                 36 h, historique CPU/RAM/réseau 24 h/7 j/30 j
+  tests/test_new_features.py     racine /home/fhima, terminal 8443 admin,
+                                 scripts/timer/mot de passe restic, historique,
+                                 absence de script/Compose root sous /home/fhima
   tests/test_commands.py         catalogue, validation, exécution, historique
   tests/test_alerts.py           seuils, dédoublonnage, silence, notifications
   tests/test_system.py           sauvegardes, APT, disques, sécurité, sites, tâches
@@ -675,26 +747,80 @@ Le guide complet est dans backend/INSTALL.md. Résumé :
      docker compose -f /opt/sentinel/deploy/docker-compose.proxy.yml up -d
      (sinon le backend peut être appelé directement sur 127.0.0.1:8000 par
      Tailscale Serve, mais les actions Docker exigent le proxy).
-  7. En tant que dashboard : alembic upgrade head, puis
-     python -m app.cli create-admin --username admin.
-  8. Installer et activer sentinel-backend.service.
-  9. Publier avec Tailscale Serve :
+  7. Permissions de /home/fhima pour l'utilisateur dashboard (UPLOADS_ROOT) :
+     # Le service doit lire et écrire dans /home/fhima ; les éléments cachés
+     # (.ssh, etc.) restent masqués et refusés par l'API.
+     setfacl -R -m u:dashboard:rwX -m d:u:dashboard:rwX /home/fhima
+     # ou à défaut : chown -R dashboard:dashboard /home/fhima (au choix).
+     # Le service sentinel-backend.service utilise ProtectHome=false.
+  8. SAUVEGARDER LA BASE AVANT MIGRATION (root) :
+     install -d -o root -g root -m 0750 /var/lib/sentinel/backups
+     sqlite3 /var/lib/sentinel/dashboard.db \
+       ".backup '/var/lib/sentinel/dashboard.db.bak-$(date +%F-%H%M%S)'"
+     chown dashboard:dashboard /var/lib/sentinel/dashboard.db.bak-* 2>/dev/null || true
+     # Puis, en tant que dashboard :
+     #   cd /opt/sentinel/backend
+     #   set -a; . /etc/sentinel/backend.env; set +a
+     #   /opt/sentinel/venv/bin/alembic upgrade head
+     #   /opt/sentinel/venv/bin/python -m app.cli create-admin --username admin
+  9. Sauvegardes restic (source /home/fhima) :
+     # Mot de passe restic : fichier root 0600, jamais dans le code ni dans git.
+     install -o root -g root -m 0600 /dev/null /etc/sentinel/restic-password
+     head -c 32 /dev/urandom | base64 > /etc/sentinel/restic-password
+     chown root:root /etc/sentinel/restic-password
+     chmod 0600 /etc/sentinel/restic-password
+     # Configuration du dépôt (remplacer RESTIC_REPOSITORY par la destination réelle) :
+     install -o root -g root -m 0600 \
+       /opt/sentinel/backend/deploy/backup.d/fhima.conf.example \
+       /etc/sentinel/backup.d/fhima.conf
+     # Éditer RESTIC_REPOSITORY (À COMPLÉTER), vérifier BACKUP_PATHS=(/home/fhima)
+     # et RESTORE_WITNESS=/home/fhima/sentinel-witness.txt.
+     printf 'temoin sentinel %s\n' "$(date -u +%FT%TZ)" > /home/fhima/sentinel-witness.txt
+     chown dashboard:dashboard /home/fhima/sentinel-witness.txt
+     # Initialiser le dépôt une seule fois (root) :
+     RESTIC_PASSWORD_FILE=/etc/sentinel/restic-password \
+       RESTIC_REPOSITORY="<DESTINATION_RESTIC>" restic init
+     # Installer le nouveau script et sudoers :
+     install -o root -g root -m 0750 /opt/sentinel/backend/scripts/backup-restore-test.sh /opt/sentinel/scripts/
+     install -o root -g root -m 0440 /opt/sentinel/backend/deploy/sudoers.sentinel /etc/sudoers.d/sentinel
+     visudo -cf /etc/sudoers.d/sentinel
+     # Timer quotidien (02:30) :
+     install -o root -g root -m 0644 /opt/sentinel/backend/deploy/sentinel-backup.service /etc/systemd/system/
+     install -o root -g root -m 0644 /opt/sentinel/backend/deploy/sentinel-backup.timer /etc/systemd/system/
+     systemctl daemon-reload
+     systemctl enable --now sentinel-backup.timer
+     systemctl list-timers sentinel-backup.timer
+     # Essai manuel root : /opt/sentinel/scripts/backup-run.sh fhima
+     # Test de restauration : /opt/sentinel/scripts/backup-restore-test.sh fhima
+  10. Installer et activer sentinel-backend.service.
+  11. Publier avec Tailscale Serve :
      # point /api vers le backend, point / vers le frontend dist/ (port 4173)
      tailscale serve --bg --set-path /api http://127.0.0.1:8000
      tailscale serve --bg --set-path / http://127.0.0.1:4173
      tailscale serve --bg --set-path /api http://127.0.0.1:8000
      tailscale serve --bg --set-path / http://127.0.0.1:4173
-  10. Servir dist/ sur le port 4173 (serveur statique ou service dédié).
+  12. Servir dist/ sur le port 4173 (serveur statique ou service dédié).
       Tailscale Serve route /api vers 8000 et le reste vers 4173.
       Vérifier que /api/v1/health répond 401 sans session (pas 404) :
       curl -s -o /dev/null -w '%{http_code}\n' https://<tailscale>/api/v1/health
       (la valeur attendue est 401)
-  11. Se connecter, puis activer TOTP via /api/v1/auth/totp/setup.
+  13. Installer le terminal web (sinon ERR_CONNECTION_REFUSED sur 8443) :
+      sudo bash backend/deploy/install-terminal.sh
+      systemctl status sentinel-terminal
+      tailscale serve status
+      Le bouton « Terminal » (admin) ouvre https://<même hôte>:8443 dans un
+      nouvel onglet. Aucun port n'est ouvert publiquement par Sentinel.
+  14. Se connecter, puis activer TOTP via /api/v1/auth/totp/setup.
+
+Mettre à jour le backend d'un serveur installé (Fail2ban, UFW, sauvegardes, terminal) :
+     bash backend/deploy/deploy.sh <utilisateur>@<serveur>
 
 Mettre à jour le frontend :
-  12. cd /opt/sentinel/frontend && npm ci && npm run build
-  13. Recopier dist/ vers le dossier servi (ou redémarrer le service qui le sert).
-  14. Vérifier une connexion, une poussée SSE et le journal d'audit.
+  15. cd /opt/sentinel/frontend && npm ci && npm run build
+  16. Recopier dist/ vers le dossier servi (ou redémarrer le service qui le sert).
+  17. Vérifier une connexion, une poussée SSE et le journal d'audit.
+  18. Vérifier l'explorateur de fichiers (racine /home/fhima, éléments cachés
+      masqués), le bouton Terminal, le test de restauration et l'historique.
 
 --------------------------------------------------------------------------------
 15. DÉPANNAGE
@@ -828,14 +954,28 @@ SMART, Fail2ban, cron affichent « indisponible » ou « Inconnu »
 - Écrans en lecture : Disques (GET /storage/disks), Sites (GET /sites),
   Sécurité (GET /security), Tâches (GET /tasks), Audit (GET /audit?limit=100).
   Une donnée absente (SMART, Fail2ban, ports, UFW) s'affiche « Indisponible ».
-- Écrans d'action : Sauvegardes (GET /backups/repos et /runs, POST
-  /maintenance/backups/run confirmé, suivi GET /jobs/{id}), Maintenance
-  (POST /maintenance/docker/prune, /apt/purge, /journal/vacuum,
-  /stacks/{stack}/update, suivi GET /jobs), Fichiers (GET /files, POST
-  /files/folders et /files/upload, suppression DELETE /files, téléchargement
-  GET /files/download), Commandes (GET /commands et /commands/history, POST
-  /commands/run). Chaque action passe par ConfirmModal. Les tailles de cache
-  non fournies par l'API affichent « Indisponible ».
+  - Écrans d'action : Sauvegardes (GET /backups/repos et /runs, POST
+    /maintenance/backups/run et /maintenance/backups/restore-test confirmés,
+    suivi GET /jobs/{id}), Maintenance (POST /maintenance/docker/prune,
+    /apt/purge, /journal/vacuum, /stacks/{stack}/update, suivi GET /jobs),
+    Fichiers (GET /files et /files/search, POST /files/folders, /files/upload
+    fichiers ou dossier, /files/rename, GET /files/content, PUT /files/content,
+    suppression DELETE /files, téléchargement GET /files/download), Commandes
+    (GET /commands et /commands/history, POST /commands/run). Chaque action
+    passe par ConfirmModal. Les tailles de cache non fournies par l'API
+    affichent « Indisponible ».
+  - Fichiers : arborescence dépliable chargée dossier par dossier, recherche
+    récursive avec taille et date, envoi de fichiers et de dossiers, renommage,
+    aperçu/édition des fichiers texte de moins de 1 Mo. En cas de modification
+    concurrente, l'API renvoie 409 et l'écran propose de recharger le fichier.
+    Les éléments commençant par « . » ne sont jamais affichés ni acceptés.
+  - Sauvegardes : bouton « Tester la restauration » (admin) lançant le script
+    de restauration du fichier témoin dans un dossier temporaire. Une alerte
+    est créée si la dernière réussite date de plus de 36 heures.
+  - Vue d'ensemble : section « Historique CPU, RAM et réseau » avec les
+    périodes Direct, 24 h, 7 j et 30 j lues dans /api/v1/metrics/history.
+  - Terminal : lien admin vers https://<même hôte>:8443 dans un nouvel onglet.
+    Aucun champ de commande libre dans l'interface ni dans le backend.
 - Le collecteur et le moteur d'alertes tournent côté API. La vue d'ensemble
   ne lance aucune action pendant qu'elle est ouverte ; elle ne fait que
   lire les alertes existantes. Les tâches de fond déclenchées depuis

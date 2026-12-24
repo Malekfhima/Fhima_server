@@ -259,15 +259,6 @@ def test_hostsec_parsers(monkeypatch):
     def _fake_run(argv, timeout=15):
         if argv[0] == "ss":
             return subprocess.CompletedProcess(argv, 0, stdout=ss_output, stderr="")
-        if argv == ["fail2ban-client", "status"]:
-            return subprocess.CompletedProcess(argv, 0, stdout="Status\n|- Number of jail:\t1\n`- Jail list:\tsshd\n", stderr="")
-        if argv == ["fail2ban-client", "status", "sshd"]:
-            return subprocess.CompletedProcess(
-                argv,
-                0,
-                stdout="Currently banned:\t2\nTotal banned:\t5\nBanned IP list:\t1.2.3.4 5.6.7.8\n",
-                stderr="",
-            )
         if argv[0] == "journalctl":
             return subprocess.CompletedProcess(
                 argv,
@@ -285,7 +276,23 @@ def test_hostsec_parsers(monkeypatch):
         ("udp", "127.0.0.53%lo", 53),
     }
     assert ports[0]["process"] == "sshd"
+    outputs = {
+        "fail2ban-status.sh": (
+            "Status\n|- Number of jail:\t2\n`- Jail list:\tsshd, web\n"
+            "Status for the jail: sshd\n|  |- Currently failed:\t1\n   |- Currently banned:\t2\n"
+            "   |- Total banned:\t5\n   `- Banned IP list:\t1.2.3.4 5.6.7.8\n"
+            "Status for the jail: web\n   |- Currently banned:\t0\n   `- Banned IP list:\t\n"
+        ),
+        "ufw-status.sh": "Status: active\nDefault: deny (incoming)\n\nTo   Action   From\n--   ------   ----\n22   ALLOW IN   Anywhere\n",
+    }
+    monkeypatch.setattr(
+        hostsec,
+        "run_script",
+        lambda script, args, timeout: subprocess.CompletedProcess([script], 0, stdout=outputs[script], stderr=""),
+    )
+    assert hostsec.ufw_status() == {"status": "active", "default": "deny (incoming)", "rules_count": 1}
     status = hostsec.fail2ban_status()
+    assert [j["jail"] for j in status["jails"]] == ["sshd", "web"]
     assert status["jails"][0]["banned_ips"] == ["1.2.3.4", "5.6.7.8"]
     assert status["jails"][0]["currently_banned"] == 2
     assert hostsec.ssh_failures_24h() == 3

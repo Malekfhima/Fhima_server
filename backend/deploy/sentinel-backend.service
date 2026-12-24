@@ -23,12 +23,15 @@ UMask=0027
 # CapabilityBoundingSet= sont volontairement absents, car sudo doit
 # élever les privilèges pour les scripts root autorisés dans sudoers.
 ProtectSystem=full
-ProtectHome=yes
+# UPLOADS_ROOT=/home/fhima : le service doit lire et écrire dans /home/fhima.
+# Les éléments cachés sont masqués et refusés par l'API.
+ProtectHome=false
 PrivateTmp=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# AF_NETLINK : requis par `ip addr show`, `ufw status` et nftables/iptables.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 
 [Install]
 WantedBy=multi-user.target

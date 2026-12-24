@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.config import get_settings
 from app.db import new_session
 from app.errors import AppError
-from app.models import Job
+from app.models import BackupRun, Job
 from app.utils import iso, utcnow
 
 logger = logging.getLogger("sentinel.jobs")
@@ -65,6 +65,26 @@ def create_job(db: DbSession, *, type_: str, target: str, lock_key: str, actor: 
     return job
 
 
+def recover_interrupted(db: DbSession) -> int:
+    """Clôt les tâches restées actives après un arrêt du backend.
+
+    Les tâches vivent dans des threads du processus : au démarrage, aucune ne peut
+    encore tourner. Sans ce nettoyage, leur verrou bloquerait toute relance.
+    """
+    now = utcnow()
+    stale = db.scalars(select(Job).where(Job.status.in_(ACTIVE_STATUSES))).all()
+    for job in stale:
+        job.status = "failed"
+        job.message = "Interrompue par un redémarrage du backend."
+        job.result_json = {"code": "INTERRUPTED"}
+        job.ended_at = now
+    for run in db.scalars(select(BackupRun).where(BackupRun.status == "running")).all():
+        run.status = "failed"
+        run.message = "Interrompue par un redémarrage du backend."
+    db.commit()
+    return len(stale)
+
+
 def _runner(job_id: str, worker: WorkerFn) -> None:
     db = new_session()
     try:
@@ -88,7 +108,7 @@ def _runner(job_id: str, worker: WorkerFn) -> None:
         except AppError as exc:
             job.status = "failed"
             job.message = exc.message
-            job.result_json = {"code": exc.code}
+            job.result_json = {"code": exc.code, "details": exc.details or {}}
             job.ended_at = utcnow()
             db.commit()
             return

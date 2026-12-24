@@ -19,8 +19,11 @@ import {
   DockerStackDto,
   FileEntryDto,
   FileListResponse,
+  FileTextDto,
   JobDto,
   LogsDto,
+  MetricsHistoryPoint,
+  MetricsHistoryRange,
   MetricsSnapshot,
   NotificationChannel,
   NotificationSettingsDto,
@@ -442,6 +445,12 @@ export const api = {
       body: { repo, confirm: true },
     });
   },
+  restoreTestBackup(repo: string): Promise<JobDto> {
+    return requestData<JobDto>('/maintenance/backups/restore-test', {
+      method: 'POST',
+      body: { repo, confirm: true },
+    });
+  },
 
   // Maintenance : nettoyage confirmé et suivi des tâches.
   dockerPrune(scope: 'images' | 'cache' | 'all'): Promise<JobDto> {
@@ -475,12 +484,25 @@ export const api = {
     return requestData<JobDto>(`/jobs/${encodeURIComponent(jobId)}`);
   },
 
-  // Fichiers : liste, dossier, envoi, suppression.
+  // Historique agrégé des métriques : 24 h, 7 j, 30 j.
+  getMetricsHistory(range: MetricsHistoryRange, metric: string): Promise<MetricsHistoryPoint[]> {
+    return requestData<MetricsHistoryPoint[]>(
+      `/metrics/history?range=${encodeURIComponent(range)}&metric=${encodeURIComponent(metric)}`
+    );
+  },
+
+  // Fichiers : arborescence, recherche, dossier, envoi (fichiers/dossiers),
+  // renommage, aperçu/édition, téléchargement, suppression.
   getFiles(path = ''): Promise<FileListResponse> {
     return requestEnvelope<FileEntryDto[]>(`/files?path=${encodeURIComponent(path)}`).then((env) => ({
       data: env.data,
       meta: env.meta,
     }));
+  },
+  searchFiles(path: string, query: string): Promise<FileEntryDto[]> {
+    return requestData<FileEntryDto[]>(
+      `/files/search?path=${encodeURIComponent(path)}&q=${encodeURIComponent(query)}`
+    );
   },
   createFolder(path: string, name: string): Promise<FileEntryDto> {
     return requestData<FileEntryDto>('/files/folders', {
@@ -488,10 +510,28 @@ export const api = {
       body: { path, name },
     });
   },
-  uploadFiles(path: string, files: File[]): Promise<FileEntryDto[]> {
+  uploadFiles(path: string, files: File[], relativePaths?: string[]): Promise<FileEntryDto[]> {
     const form = new FormData();
-    files.forEach((file) => form.append('files', file));
+    files.forEach((file, index) => {
+      form.append('files', file);
+      form.append('paths', relativePaths?.[index] ?? file.name);
+    });
     return uploadData<FileEntryDto[]>(`/files/upload?path=${encodeURIComponent(path)}`, form);
+  },
+  renameFile(path: string, newName: string): Promise<FileEntryDto> {
+    return requestData<FileEntryDto>('/files/rename', {
+      method: 'POST',
+      body: { path, new_name: newName },
+    });
+  },
+  getFileContent(path: string): Promise<FileTextDto> {
+    return requestData<FileTextDto>(`/files/content?path=${encodeURIComponent(path)}`);
+  },
+  saveFileContent(path: string, content: string, expectedSha256: string): Promise<FileEntryDto> {
+    return requestData<FileEntryDto>('/files/content', {
+      method: 'PUT',
+      body: { path, content, expected_sha256: expectedSha256 },
+    });
   },
   deleteFile(path: string): Promise<{ deleted: string }> {
     return requestData<{ deleted: string }>(`/files?path=${encodeURIComponent(path)}`, {

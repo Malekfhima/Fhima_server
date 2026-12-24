@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -9,7 +10,27 @@ from pathlib import Path
 from app.errors import AppError
 from app.utils import iso
 
-_CRON_DIRS = [Path("/etc/cron.d"), Path("/etc/cron.daily"), Path("/etc/cron.weekly"), Path("/etc/cron.monthly")]
+_CRON_D = Path("/etc/cron.d")
+# Répertoires run-parts : un script par tâche, sans syntaxe crontab.
+_CRON_SCRIPT_DIRS = {
+    Path("/etc/cron.hourly"): "Toutes les heures",
+    Path("/etc/cron.daily"): "Quotidienne",
+    Path("/etc/cron.weekly"): "Hebdomadaire",
+    Path("/etc/cron.monthly"): "Mensuelle",
+}
+# run-parts et cron ignorent les noms contenant un point (.placeholder, .bak…).
+_CRON_NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+_CRON_ENV_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\s*=")
+_CRON_MACROS = {
+    "@reboot": "Au démarrage",
+    "@hourly": "Toutes les heures",
+    "@daily": "Quotidienne",
+    "@midnight": "Quotidienne",
+    "@weekly": "Hebdomadaire",
+    "@monthly": "Mensuelle",
+    "@yearly": "Annuelle",
+    "@annually": "Annuelle",
+}
 
 
 def _run(argv: list[str], timeout: int = 10) -> subprocess.CompletedProcess:
@@ -72,70 +93,70 @@ def systemd_timers() -> list[dict]:
     return result
 
 
-def _cron_entries(path: Path, with_user: bool) -> list[dict]:
+def _cron_task(id_: str, name: str, schedule: str) -> dict:
+    return {
+        "id": id_,
+        "name": name[:120],
+        "type": "cron",
+        "schedule": schedule,
+        "last_result": "unavailable",
+        "last_result_label": "Inconnu",
+        "last_run": None,
+        "next_run": "—",
+    }
+
+
+def _parse_crontab(text: str, source: str, with_user: bool) -> list[dict]:
+    """Lit la syntaxe crontab : cinq champs ou macro @, puis utilisateur éventuel et commande."""
     entries: list[dict] = []
-    try:
-        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
-        return entries
-    for line in lines:
+    for line in text.splitlines():
         stripped = line.strip()
-        if not stripped or stripped.startswith("#") or "=" in stripped.split()[0]:
+        if not stripped or stripped.startswith("#") or _CRON_ENV_RE.match(stripped):
             continue
         parts = stripped.split()
-        if len(parts) < 6:
-            continue
-        schedule = " ".join(parts[:5])
-        if with_user and len(parts) >= 7:
-            command = " ".join(parts[6:])
+        if parts[0].startswith("@"):
+            if parts[0] not in _CRON_MACROS:
+                continue
+            schedule, rest = _CRON_MACROS[parts[0]], parts[1:]
         else:
-            command = " ".join(parts[5:])
-        entries.append(
-            {
-                "id": f"cron:{path.name}:{len(entries)}",
-                "name": command[:120],
-                "type": "cron",
-                "schedule": schedule,
-                "last_result": "unavailable",
-                "last_result_label": "Inconnu",
-                "last_run": None,
-                "next_run": "—",
-            }
-        )
+            schedule, rest = " ".join(parts[:5]), parts[5:]
+        if with_user and len(rest) >= 2:
+            rest = rest[1:]
+        if not rest:
+            continue
+        entries.append(_cron_task(f"cron:{source}:{len(entries)}", " ".join(rest), schedule))
     return entries
 
 
+def _cron_entries(path: Path, with_user: bool) -> list[dict]:
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    return _parse_crontab(text, str(path), with_user)
+
+
+def _cron_files(directory: Path) -> list[Path]:
+    try:
+        return sorted(p for p in directory.iterdir() if _CRON_NAME_RE.match(p.name) and p.is_file())
+    except OSError:
+        return []
+
+
 def cron_tasks() -> list[dict]:
-    entries: list[dict] = []
-    etc_crontab = Path("/etc/crontab")
-    if etc_crontab.is_file():
-        entries.extend(_cron_entries(etc_crontab, with_user=True))
-    for directory in _CRON_DIRS:
-        if directory.is_dir():
-            for path in sorted(directory.iterdir()):
-                if path.is_file():
-                    entries.extend(_cron_entries(path, with_user=(directory == Path("/etc/cron.d"))))
-    proc = _run(["crontab", "-l"])
+    entries = _cron_entries(Path("/etc/crontab"), with_user=True)
+    for path in _cron_files(_CRON_D):
+        entries.extend(_cron_entries(path, with_user=True))
+    for directory, schedule in _CRON_SCRIPT_DIRS.items():
+        for path in _cron_files(directory):
+            entries.append(_cron_task(f"cron:{path}", path.name, schedule))
+    try:
+        proc = _run(["crontab", "-l"])
+    except AppError:
+        # cron non installé : les autres sources restent valables.
+        return entries
     if proc.returncode == 0:
-        for index, line in enumerate(proc.stdout.splitlines()):
-            stripped = line.strip()
-            if not stripped or stripped.startswith("#"):
-                continue
-            parts = stripped.split()
-            if len(parts) < 6:
-                continue
-            entries.append(
-                {
-                    "id": f"cron:user:{index}",
-                    "name": " ".join(parts[5:])[:120],
-                    "type": "cron",
-                    "schedule": " ".join(parts[:5]),
-                    "last_result": "unavailable",
-                    "last_result_label": "Inconnu",
-                    "last_run": None,
-                    "next_run": "—",
-                }
-            )
+        entries.extend(_parse_crontab(proc.stdout, "user", with_user=False))
     return entries
 
 

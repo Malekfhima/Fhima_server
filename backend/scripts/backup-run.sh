@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Lance une sauvegarde restic pour un dépôt configuré dans /etc/sentinel/backup.d/<repo>.conf.
 # Installé root:root 0750 dans /opt/sentinel/scripts.
+# Source recommandée : /home/fhima (définie dans BACKUP_PATHS du fichier de configuration).
+# Rétention : 7 jours, 4 semaines, 6 mois.
 set -euo pipefail
 umask 077
 
@@ -23,9 +25,9 @@ if [[ ! -f "$CONF_FILE" ]]; then
 fi
 
 # Le fichier de configuration est root:root 0600. Il définit :
-#   RESTIC_REPOSITORY="/srv/backups/restic-nas"
+#   RESTIC_REPOSITORY="<destination restic>"
 #   RESTIC_PASSWORD_FILE="/etc/sentinel/restic-password"
-#   BACKUP_PATHS=(/etc /srv/uploads /opt/sentinel/stacks)
+#   BACKUP_PATHS=(/home/fhima)
 # shellcheck disable=SC1090
 source "$CONF_FILE"
 
@@ -33,8 +35,31 @@ if [[ -z "${RESTIC_REPOSITORY:-}" || -z "${RESTIC_PASSWORD_FILE:-}" ]]; then
   echo "configuration incomplète : $CONF_FILE" >&2
   exit 78
 fi
+if [[ ! -f "$RESTIC_PASSWORD_FILE" ]]; then
+  echo "fichier de mot de passe restic absent : $RESTIC_PASSWORD_FILE" >&2
+  exit 78
+fi
+# Le mot de passe restic doit être un fichier root 0600, jamais dans le code.
+PASSWORD_STATE="$(stat -c '%u %a' "$RESTIC_PASSWORD_FILE")"
+if [[ "$PASSWORD_STATE" != "0 600" ]]; then
+  echo "mot de passe restic : root 0600 requis (état actuel : $PASSWORD_STATE)" >&2
+  exit 77
+fi
+if [[ ${#BACKUP_PATHS[@]} -eq 0 ]]; then
+  echo "BACKUP_PATHS vide : $CONF_FILE" >&2
+  exit 78
+fi
+
 export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE
 
 restic backup --tag sentinel "${BACKUP_PATHS[@]}"
 restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+
+# Marqueur lu par l'API pour connaître la dernière réussite du timer quotidien.
+STATUS_DIR="${SENTINEL_BACKUP_STATUS_DIR:-/var/lib/sentinel/backups}"
+mkdir -p "$STATUS_DIR"
+chmod 0755 "$STATUS_DIR"
+date -u +%s > "$STATUS_DIR/$REPO_NAME.last-success"
+chmod 0644 "$STATUS_DIR/$REPO_NAME.last-success"
+
 echo "sauvegarde $REPO_NAME terminée"

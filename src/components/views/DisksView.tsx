@@ -1,6 +1,7 @@
-import { CheckCircle2, Eye, HelpCircle, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, HelpCircle, TriangleAlert } from 'lucide-react';
 import { api } from '../../api/client';
 import { PhysicalDiskDto } from '../../api/types';
+import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { useApiData } from '../../hooks/useApiData';
 import { formatNumberFr } from '../../lib/format';
@@ -29,20 +30,16 @@ export function DisksView() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Disques &amp; SMART
-          </h1>
-          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <PageHeader
+        title="Disques & SMART"
+        description={
+          <>
             Santé matérielle SMART, températures et occupation des partitions. Consultation seule.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <Eye className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-          <span>GET /api/v1/storage/disks · lecture seule</span>
-        </span>
-      </div>
+          </>
+        }
+        onRefresh={disks.reload}
+        refreshing={disks.loading}
+      />
 
       {disks.loading && !disks.data ? (
         <LoadingState label="Chargement des disques…" />

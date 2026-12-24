@@ -4,19 +4,25 @@ import { api } from '../../api/client';
 import { AlertDto } from '../../api/types';
 import { FeedbackState, RouteId } from '../../types/sentinel';
 import { FeedbackBanner } from '../FeedbackBanner';
+import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { errorMessage, useApiData } from '../../hooks/useApiData';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { formatDateTimeFr } from '../../lib/format';
 
 interface AlertsViewProps {
   onNavigate: (route: RouteId) => void;
   isAdmin?: boolean;
+  /** Prévenu après un acquittement, pour mettre à jour les compteurs du menu. */
+  onChanged?: () => void;
 }
 
-export function AlertsView({ onNavigate, isAdmin = true }: AlertsViewProps) {
+export function AlertsView({ onNavigate, isAdmin = true, onChanged }: AlertsViewProps) {
   const alerts = useApiData(() => api.getAlertsWithHistory(true), []);
   const [ackingId, setAckingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
+
+  useAutoRefresh(alerts.reload, 30000);
 
   const acknowledge = async (alert: AlertDto) => {
     setAckingId(alert.id);
@@ -25,6 +31,7 @@ export function AlertsView({ onNavigate, isAdmin = true }: AlertsViewProps) {
       await api.acknowledgeAlert(alert.id);
       setFeedback({ tone: 'success', message: `Alerte « ${alert.title} » acquittée.` });
       alerts.reload();
+      onChanged?.();
     } catch (err: unknown) {
       setFeedback({ tone: 'error', message: errorMessage(err) });
     } finally {
@@ -38,23 +45,16 @@ export function AlertsView({ onNavigate, isAdmin = true }: AlertsViewProps) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Alertes
-          </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <PageHeader
+        title="Alertes"
+        description={
+          <>
             Événements actifs et historique des acquittements.
-          </p>
-        </div>
-        <div className="flex items-center gap-gutter-sm">
-          <button
-            type="button"
-            onClick={alerts.reload}
-            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-label text-label-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap"
-          >
-            Actualiser
-          </button>
+          </>
+        }
+        onRefresh={alerts.reload}
+        refreshing={alerts.loading}
+      >
           <button
             type="button"
             onClick={() => onNavigate('settings')}
@@ -62,8 +62,7 @@ export function AlertsView({ onNavigate, isAdmin = true }: AlertsViewProps) {
           >
             Configurer les seuils
           </button>
-        </div>
-      </div>
+      </PageHeader>
 
       <FeedbackBanner feedback={feedback} onClose={() => setFeedback(null)} />
 

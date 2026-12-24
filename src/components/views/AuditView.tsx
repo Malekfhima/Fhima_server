@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ScrollText, Search, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Search, XCircle } from 'lucide-react';
 import { api } from '../../api/client';
+import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { useApiData } from '../../hooks/useApiData';
 import { formatDateTimeFr } from '../../lib/format';
@@ -34,20 +35,17 @@ export function AuditView() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Journal d&apos;audit
-          </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <PageHeader
+        title="Journal d'audit"
+        description={
+          <>
             Traçabilité chronologique des actions d&apos;administration. Consultation seule.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <ScrollText className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-          <span>{audit.data ? `${total} entrée(s) · lecture seule` : 'GET /api/v1/audit'}</span>
-        </span>
-      </div>
+          </>
+        }
+        meta={audit.data ? `${total} entrée${total > 1 ? 's' : ''}` : undefined}
+        onRefresh={audit.reload}
+        refreshing={audit.loading}
+      />
 
       {audit.loading && !audit.data ? (
         <LoadingState label="Chargement du journal d’audit…" />
@@ -76,7 +74,7 @@ export function AuditView() {
               ))}
             </div>
 
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Search
                 className="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2"
                 aria-hidden="true"
@@ -86,7 +84,7 @@ export function AuditView() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Rechercher une action ou cible..."
-                className="pl-8 pr-3 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant font-body text-body-sm focus:border-accent focus:outline-none"
+                className="w-full sm:w-72 pl-8 pr-3 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant font-body text-body-sm focus:border-accent focus:outline-none"
               />
             </div>
           </div>

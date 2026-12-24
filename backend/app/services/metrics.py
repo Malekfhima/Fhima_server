@@ -20,7 +20,22 @@ HISTORY_METRICS = ("cpu_pct", "ram_pct", "swap_pct", "load1", "temp_c", "net_rx_
 _RANGE_SECONDS = {"24h": 24 * 3600, "7d": 7 * 86400, "30d": 30 * 86400}
 
 _net_lock = threading.Lock()
-_net_state: dict = {"ts": None, "rx": 0, "tx": 0}
+_net_state: dict = {"ts": None, "rx": 0, "tx": 0, "rates": (0.0, 0.0)}
+
+# Le collecteur et chaque client SSE partagent ces compteurs différentiels : deux
+# lectures trop proches donneraient 0 % ou un faux pic. On réutilise alors la valeur.
+_MIN_DELTA_S = 1.0
+_cpu_lock = threading.Lock()
+_cpu_state: dict = {"ts": None, "pct": 0.0}
+
+
+def _cpu_percent() -> float:
+    now = time.monotonic()
+    with _cpu_lock:
+        if _cpu_state["ts"] is not None and now - _cpu_state["ts"] < _MIN_DELTA_S:
+            return _cpu_state["pct"]
+        _cpu_state.update(ts=now, pct=float(psutil.cpu_percent(interval=None)))
+        return _cpu_state["pct"]
 
 
 def _temperature(sensors: dict) -> tuple[float | None, float | None]:
@@ -52,14 +67,18 @@ def _network_rates() -> tuple[float, float]:
     now = time.monotonic()
     with _net_lock:
         previous_ts = _net_state["ts"]
+        if previous_ts is not None and now - previous_ts < _MIN_DELTA_S:
+            return _net_state["rates"]
         previous_rx = _net_state["rx"]
         previous_tx = _net_state["tx"]
-        _net_state.update(ts=now, rx=counters.bytes_recv, tx=counters.bytes_sent)
-    if previous_ts is None or now <= previous_ts:
-        return 0.0, 0.0
-    elapsed = now - previous_ts
-    rx_bps = max(0.0, (counters.bytes_recv - previous_rx) / elapsed)
-    tx_bps = max(0.0, (counters.bytes_sent - previous_tx) / elapsed)
+        rx_bps = tx_bps = 0.0
+        if previous_ts is not None:
+            elapsed = now - previous_ts
+            rx_bps = max(0.0, (counters.bytes_recv - previous_rx) / elapsed)
+            tx_bps = max(0.0, (counters.bytes_sent - previous_tx) / elapsed)
+        _net_state.update(
+            ts=now, rx=counters.bytes_recv, tx=counters.bytes_sent, rates=(rx_bps, tx_bps)
+        )
     return rx_bps, tx_bps
 
 
@@ -86,7 +105,7 @@ def _partitions() -> list[dict]:
 def collect_current() -> dict:
     """Instantané des métriques système."""
     settings = get_settings()
-    cpu_pct = psutil.cpu_percent(interval=None)
+    cpu_pct = _cpu_percent()
     try:
         load1, load5, load15 = psutil.getloadavg()
     except Exception:

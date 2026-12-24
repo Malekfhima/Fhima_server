@@ -1,0 +1,7 @@
+# /etc/sudoers.d/sentinel-status
+# Complète /etc/sudoers.d/sentinel sans le remplacer (stacks personnalisées conservées).
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/fail2ban-status.sh
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/ufw-status.sh
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/tailscale-status.sh
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/backup-run.sh fhima
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/backup-restore-test.sh fhima

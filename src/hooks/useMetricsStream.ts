@@ -14,6 +14,7 @@ export type StreamStatus = 'connecting' | 'live' | 'error';
 
 /** Nombre de points conservés pour les courbes « direct » (~5 min à 5 s par point). */
 export const MAX_LIVE_POINTS = 60;
+const RETRY_MS = 5000;
 
 export interface MetricsStream {
   snapshot: MetricsSnapshot | null;
@@ -63,12 +64,11 @@ export function useMetricsStream(enabled: boolean): MetricsStream {
   useEffect(() => {
     if (!enabled) {
       setStatus('connecting');
+      setPoints([]);
       return;
     }
 
-    // Reconnexion manuelle : on repart d'un historique propre.
-    setPoints([]);
-    setStatus('connecting');
+    let retryTimer: number | undefined;
 
     const source = new EventSource('/api/v1/events/metrics', { withCredentials: true });
 
@@ -83,7 +83,11 @@ export function useMetricsStream(enabled: boolean): MetricsStream {
     source.addEventListener('metrics', handleMetrics as EventListener);
 
     source.onerror = () => {
-      setStatus((prev) => (prev === 'live' ? 'error' : prev === 'connecting' ? 'error' : prev));
+      setStatus('error');
+      // Le navigateur relance seul une coupure réseau, mais pas une réponse HTTP en erreur.
+      if (source.readyState === EventSource.CLOSED && retryTimer === undefined) {
+        retryTimer = window.setTimeout(reconnect, RETRY_MS);
+      }
       const now = Date.now();
       if (now - lastProbeRef.current > 10000) {
         lastProbeRef.current = now;
@@ -91,7 +95,6 @@ export function useMetricsStream(enabled: boolean): MetricsStream {
           .getMetricsCurrent()
           .then((snap) => {
             setSnapshot(snap);
-            setStatus('live');
             setLastUpdateAt(Date.now());
           })
           .catch(() => {
@@ -103,8 +106,9 @@ export function useMetricsStream(enabled: boolean): MetricsStream {
     return () => {
       source.removeEventListener('metrics', handleMetrics as EventListener);
       source.close();
+      window.clearTimeout(retryTimer);
     };
-  }, [enabled, generation, applySnapshot]);
+  }, [enabled, generation, applySnapshot, reconnect]);
 
   return { snapshot, points, status, lastUpdateAt, reconnect };
 }

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -11,10 +10,11 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { MetricsSnapshot } from '../../api/types';
+import { PageHeader } from '../PageHeader';
+import { HistoryCharts } from './HistoryCharts';
 import { OverviewSummary } from '../../hooks/useOverviewSummary';
 import { LivePoint, StreamStatus } from '../../hooks/useMetricsStream';
 import {
-  bpsToMbPerS,
   formatBytesFr,
   formatClockFr,
   formatDateTimeFr,
@@ -105,63 +105,6 @@ function Card({
   );
 }
 
-function ChartCard({
-  title,
-  subtitle,
-  ariaLabel,
-  xLabels,
-  children,
-}: {
-  title: string;
-  subtitle: string;
-  ariaLabel: string;
-  xLabels: [string, string, string];
-  children: React.ReactNode;
-}) {
-  return (
-    <article className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-md">
-      <header className="flex flex-wrap items-center justify-between gap-gutter-sm">
-        <div>
-          <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">{title}</h2>
-          <span className="font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {subtitle}
-          </span>
-        </div>
-      </header>
-      <div className="w-full h-32 lg:h-44">
-        <svg viewBox="0 0 520 160" className="w-full h-full overflow-visible" role="img" aria-label={ariaLabel}>
-          {children}
-          <text x="36" y="148" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" fontSize="11">
-            {xLabels[0]}
-          </text>
-          <text x="256" y="148" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" fontSize="11">
-            {xLabels[1]}
-          </text>
-          <text x="476" y="148" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" fontSize="11">
-            {xLabels[2]}
-          </text>
-        </svg>
-      </div>
-    </article>
-  );
-}
-
-function EmptyChart({ text }: { text: string }) {
-  return (
-    <g>
-      <text x="40" y="20" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" fontSize="11">
-        100%
-      </text>
-      <text x="40" y="124" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" fontSize="11">
-        0%
-      </text>
-      <text x="270" y="76" textAnchor="middle" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-body" fontSize="12">
-        {text}
-      </text>
-    </g>
-  );
-}
-
 export function OverviewView({
   snapshot,
   points,
@@ -170,75 +113,17 @@ export function OverviewView({
   summary,
   onNavigate,
 }: OverviewViewProps) {
-  const [hoveredCpuIdx, setHoveredCpuIdx] = useState<number | null>(null);
-  const [hoveredNetIdx, setHoveredNetIdx] = useState<number | null>(null);
-
   const diskThreshold = summary.settings?.disk_alert_threshold ?? 85;
   const ramThreshold = summary.settings?.ram_alert_threshold ?? 90;
 
   const activeAlerts = (summary.alerts ?? []).filter((a) => !a.acknowledged);
-
-  // --- Courbe CPU (0 à 100 %) ---
-  const cpuValues = points.map((p) => p.cpu_pct);
-  const buildCpuCoords = (values: number[]) => {
-    const startX = 36;
-    const endX = 516;
-    const topY = 16;
-    const bottomY = 124;
-    return values.map((v, i) => {
-      const ratio = values.length > 1 ? i / (values.length - 1) : 0.5;
-      const x = startX + ratio * (endX - startX);
-      const y = bottomY - (Math.min(100, Math.max(0, v)) / 100) * (bottomY - topY);
-      return { x, y, v };
-    });
-  };
-  const cpuCoords = buildCpuCoords(cpuValues);
-  const cpuLineStr = cpuCoords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-  const cpuAreaStr = cpuCoords.length > 0 ? `36,124 ${cpuLineStr} 516,124` : '';
-
-  // --- Courbe réseau (Mo/s, échelle dynamique) ---
-  const rxMb = points.map((p) => bpsToMbPerS(p.rx_bps));
-  const txMb = points.map((p) => bpsToMbPerS(p.tx_bps));
-  const netMaxRaw = Math.max(1, ...rxMb, ...txMb);
-  const netMax = Math.max(1, Math.ceil(netMaxRaw));
-  const buildNetCoords = (values: number[]) => {
-    const startX = 44;
-    const endX = 516;
-    const topY = 16;
-    const bottomY = 124;
-    return values.map((v, i) => {
-      const ratio = values.length > 1 ? i / (values.length - 1) : 0.5;
-      const x = startX + ratio * (endX - startX);
-      const y = bottomY - (Math.min(netMax, Math.max(0, v)) / netMax) * (bottomY - topY);
-      return { x, y, v };
-    });
-  };
-  const rxCoords = buildNetCoords(rxMb);
-  const txCoords = buildNetCoords(txMb);
-  const rxLineStr = rxCoords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-  const txLineStr = txCoords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-
-  const xLabels = (): [string, string, string] => {
-    if (points.length === 0) return ['—', '—', '—'];
-    if (points.length === 1) {
-      const label = formatClockFr(points[0].t);
-      return [label, label, label];
-    }
-    const first = points[0].t;
-    const mid = points[Math.floor((points.length - 1) / 2)].t;
-    const last = points[points.length - 1].t;
-    return [formatClockFr(first), formatClockFr(mid), formatClockFr(last)];
-  };
-
-  const cpuAvg = cpuValues.length > 0 ? cpuValues.reduce((sum, value) => sum + value, 0) / cpuValues.length : 0;
-  const cpuPeak = cpuValues.length > 0 ? Math.max(...cpuValues) : 0;
 
   const statusPill = (() => {
     if (status === 'live') {
       return (
         <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-success-container dark:bg-dark-success-container border border-success/40 text-light-on-success-container dark:text-dark-on-success-container font-label text-label-sm whitespace-nowrap">
           <span className="inline-block w-2 h-2 rounded-full bg-success" aria-hidden="true" />
-          <span>Flux direct · SSE</span>
+          <span>En direct</span>
           {lastUpdateAt !== null && (
             <span className="font-mono tabular-nums">· {formatClockFr(lastUpdateAt)}</span>
           )}
@@ -264,17 +149,12 @@ export function OverviewView({
   if (!snapshot) {
     return (
       <>
-        <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-          <div>
-            <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-              Vue d&apos;ensemble
-            </h1>
-            <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Métriques système en direct depuis l&apos;API.
-            </p>
-          </div>
+        <PageHeader
+          title="Vue d'ensemble"
+          description={'État du serveur en direct.'}
+        >
           {statusPill}
-        </div>
+        </PageHeader>
         <div className="p-gutter-lg rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col items-center gap-gutter-sm text-center">
           <Activity
             className={`w-5 h-5 ${status === 'error' ? 'text-warning' : 'text-accent animate-pulse'}`}
@@ -290,7 +170,7 @@ export function OverviewView({
     );
   }
 
-  const { cpu, memory, temperature, network, partitions, uptime_s } = snapshot;
+  const { cpu, memory, temperature, partitions, uptime_s } = snapshot;
 
   const cpuTier = pctTone(cpu.pct, 90);
   const ramTier = pctTone(memory.ram_pct, ramThreshold);
@@ -318,17 +198,12 @@ export function OverviewView({
   return (
     <>
       {/* Titre + état du flux */}
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Vue d&apos;ensemble
-          </h1>
-          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Métriques système en direct depuis l&apos;API · uptime {formatUptimeFr(uptime_s)}.
-          </p>
-        </div>
+      <PageHeader
+        title="Vue d'ensemble"
+        description={`État du serveur en direct · en marche depuis ${formatUptimeFr(uptime_s)}`}
+      >
         {statusPill}
-      </div>
+      </PageHeader>
 
       {summary.error && (
         <div
@@ -339,33 +214,38 @@ export function OverviewView({
         </div>
       )}
 
-      {/* Alertes actives (API /alerts) */}
+      {/* Alertes actives : un seul panneau, détail dans l'écran Alertes */}
       {activeAlerts.length > 0 && (
-        <section aria-label="Alertes actives" className="flex flex-col gap-gutter-sm">
-          {activeAlerts.map((alert) => {
-            const isError = alert.severity === 'error';
-            return (
-              <div
-                key={alert.id}
-                role="alert"
-                className={`flex items-start gap-gutter-sm p-gutter-md rounded border ${
-                  isError
-                    ? 'bg-light-error-container dark:bg-dark-error-container border-danger/50 text-light-on-error-container dark:text-dark-on-error-container'
-                    : 'bg-light-warning-container dark:bg-dark-warning-container border-warning/50 text-light-on-warning-container dark:text-dark-on-warning-container'
-                }`}
-              >
-                {isError ? (
-                  <AlertTriangle className="w-5 h-5 shrink-0 text-danger" aria-hidden="true" />
-                ) : (
-                  <AlertTriangle className="w-5 h-5 shrink-0 text-warning" aria-hidden="true" />
-                )}
+        <section
+          aria-label="Alertes actives"
+          className="rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline"
+        >
+          <header className="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm border-b border-light-outline dark:border-dark-outline">
+            <h2 className="font-title text-title-sm">Alertes actives ({activeAlerts.length})</h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('alerts')}
+              className="font-label text-label-md text-light-primary dark:text-dark-primary hover:underline"
+            >
+              Tout voir
+            </button>
+          </header>
+          <ul className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+            {activeAlerts.slice(0, 3).map((alert) => (
+              <li key={alert.id} className="flex items-start gap-gutter-sm px-gutter-md py-gutter-sm">
+                <AlertTriangle
+                  className={`w-4 h-4 mt-0.5 shrink-0 ${alert.severity === 'error' ? 'text-danger' : 'text-warning'}`}
+                  aria-label={alert.severity === 'error' ? 'Critique' : 'Avertissement'}
+                />
                 <div className="flex flex-col min-w-0">
                   <span className="font-title text-title-sm">{alert.title}</span>
-                  <span className="font-body text-body-sm opacity-90">{alert.description}</span>
+                  <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {alert.description}
+                  </span>
                 </div>
-              </div>
-            );
-          })}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -377,15 +257,15 @@ export function OverviewView({
         <Card
           title="CPU"
           value={`${formatNumberFr(cpu.pct)} %`}
-          sub={`${cpu.cores} cœurs · load ${formatNumberFr(cpu.load1, 2)}`}
+          sub={`${cpu.cores} cœurs logiques`}
           pct={cpu.pct}
           tone={cpuTier}
           statusLabel={cpuTier === 'warning' ? 'Élevé' : 'Normal'}
         />
         <Card
-          title="Load 1/5/15"
-          value={`${formatNumberFr(cpu.load1, 2)} · ${formatNumberFr(cpu.load5, 2)} · ${formatNumberFr(cpu.load15, 2)}`}
-          sub={`${cpu.cores} cœurs logiques`}
+          title="Charge système"
+          value={formatNumberFr(cpu.load1, 2)}
+          sub={`5 min ${formatNumberFr(cpu.load5, 2)} · 15 min ${formatNumberFr(cpu.load15, 2)}`}
           pct={(cpu.load1 / Math.max(1, cpu.cores)) * 100}
           tone={cpu.load1 > cpu.cores ? 'warning' : 'success'}
           statusLabel={cpu.load1 > cpu.cores ? 'Élevé' : 'Normal'}
@@ -604,128 +484,8 @@ export function OverviewView({
         </button>
       </section>
 
-      {/* Courbes en direct (ring buffer SSE, ~5 min) */}
-      <section aria-label="Tendances en direct" className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
-        <ChartCard
-          title="Charge CPU (direct)"
-          subtitle={
-            points.length > 0
-              ? `Moy. ${formatNumberFr(cpuAvg)} % · Pic ${formatNumberFr(cpuPeak)} % · ${points.length} points`
-              : 'En attente de points'
-          }
-          ariaLabel={`Courbe CPU en direct : ${formatNumberFr(cpuAvg)} % en moyenne`}
-          xLabels={xLabels()}
-        >
-          <line x1="36" y1="16" x2="516" y2="16" stroke="currentColor" className="text-light-outline-variant dark:text-dark-outline-variant" strokeDasharray="3 3" />
-          <line x1="36" y1="52" x2="516" y2="52" stroke="currentColor" className="text-light-outline-variant dark:text-dark-outline-variant" strokeDasharray="3 3" />
-          <line x1="36" y1="88" x2="516" y2="88" stroke="currentColor" className="text-light-outline-variant dark:text-dark-outline-variant" strokeDasharray="3 3" />
-          <line x1="36" y1="124" x2="516" y2="124" stroke="currentColor" className="text-light-outline dark:text-dark-outline" />
-
-          <text x="0" y="20" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" fontSize="11">100%</text>
-          <text x="6" y="56" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" fontSize="11">66%</text>
-          <text x="6" y="92" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" fontSize="11">33%</text>
-          <text x="12" y="128" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" fontSize="11">0%</text>
-
-          {cpuCoords.length >= 2 ? (
-            <>
-              <polygon points={cpuAreaStr} fill="#4C9AFF" fillOpacity="0.14" />
-              <polyline points={cpuLineStr} fill="none" stroke="#4C9AFF" strokeWidth="2" strokeLinejoin="round" />
-              {hoveredCpuIdx !== null && cpuCoords[hoveredCpuIdx] && (
-                <>
-                  <line
-                    x1={cpuCoords[hoveredCpuIdx].x}
-                    y1="16"
-                    x2={cpuCoords[hoveredCpuIdx].x}
-                    y2="124"
-                    stroke="#4C9AFF"
-                    strokeDasharray="2 2"
-                    strokeOpacity="0.6"
-                  />
-                  <circle cx={cpuCoords[hoveredCpuIdx].x} cy={cpuCoords[hoveredCpuIdx].y} r="4" fill="#4C9AFF" />
-                </>
-              )}
-              {cpuCoords.map((pt, i) => (
-                <rect
-                  key={i}
-                  x={pt.x - 18}
-                  y="10"
-                  width="36"
-                  height="120"
-                  fill="transparent"
-                  onMouseEnter={() => setHoveredCpuIdx(i)}
-                />
-              ))}
-            </>
-          ) : (
-            <EmptyChart text={status === 'error' ? 'Flux interrompu' : 'Collecte des points…'} />
-          )}
-        </ChartCard>
-
-        <ChartCard
-          title="Débit réseau entrant / sortant (direct)"
-          subtitle={
-            points.length > 0
-              ? `RX ${formatNumberFr(rxMb[rxMb.length - 1], 2)} Mo/s · TX ${formatNumberFr(
-                  txMb[txMb.length - 1],
-                  2
-                )} Mo/s · total des interfaces`
-              : 'En attente de points'
-          }
-          ariaLabel="Courbes réseau entrant et sortant en direct"
-          xLabels={xLabels()}
-        >
-          <line x1="44" y1="16" x2="516" y2="16" stroke="currentColor" className="text-light-outline-variant dark:text-dark-outline-variant" strokeDasharray="3 3" />
-          <line x1="44" y1="52" x2="516" y2="52" stroke="currentColor" className="text-light-outline-variant dark:text-dark-outline-variant" strokeDasharray="3 3" />
-          <line x1="44" y1="88" x2="516" y2="88" stroke="currentColor" className="text-light-outline-variant dark:text-dark-outline-variant" strokeDasharray="3 3" />
-          <line x1="44" y1="124" x2="516" y2="124" stroke="currentColor" className="text-light-outline dark:text-dark-outline" />
-
-          <text x="0" y="20" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" fontSize="11">
-            {netMax} Mo/s
-          </text>
-          <text x="0" y="56" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" fontSize="11">
-            {formatNumberFr((netMax * 2) / 3, 1)} Mo/s
-          </text>
-          <text x="0" y="92" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" fontSize="11">
-            {formatNumberFr(netMax / 3, 1)} Mo/s
-          </text>
-          <text x="12" y="128" className="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" fontSize="11">0</text>
-
-          {rxCoords.length >= 2 ? (
-            <>
-              <polyline points={rxLineStr} fill="none" stroke="#4C9AFF" strokeWidth="2" strokeLinejoin="round" />
-              <polyline points={txLineStr} fill="none" stroke="#3FB950" strokeWidth="2" strokeLinejoin="round" />
-              {hoveredNetIdx !== null && rxCoords[hoveredNetIdx] && (
-                <>
-                  <line
-                    x1={rxCoords[hoveredNetIdx].x}
-                    y1="16"
-                    x2={rxCoords[hoveredNetIdx].x}
-                    y2="124"
-                    stroke="#94A3B8"
-                    strokeDasharray="2 2"
-                    strokeOpacity="0.6"
-                  />
-                  <circle cx={rxCoords[hoveredNetIdx].x} cy={rxCoords[hoveredNetIdx].y} r="3.5" fill="#4C9AFF" />
-                  <circle cx={txCoords[hoveredNetIdx].x} cy={txCoords[hoveredNetIdx].y} r="3.5" fill="#3FB950" />
-                </>
-              )}
-              {rxCoords.map((pt, i) => (
-                <rect
-                  key={i}
-                  x={pt.x - 18}
-                  y="10"
-                  width="36"
-                  height="120"
-                  fill="transparent"
-                  onMouseEnter={() => setHoveredNetIdx(i)}
-                />
-              ))}
-            </>
-          ) : (
-            <EmptyChart text={status === 'error' ? 'Flux interrompu' : 'Collecte des points…'} />
-          )}
-        </ChartCard>
-      </section>
+      {/* Tendances : direct, 24 h, 7 j, 30 j */}
+      <HistoryCharts livePoints={points} />
 
       {/* Disques par partition (métriques en direct) */}
       <section

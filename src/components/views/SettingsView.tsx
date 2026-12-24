@@ -9,6 +9,7 @@ import {
 } from '../../api/types';
 import { FeedbackState } from '../../types/sentinel';
 import { FeedbackBanner } from '../FeedbackBanner';
+import { PageHeader } from '../PageHeader';
 import { ErrorState, LoadingState } from '../ResourceState';
 import { errorMessage, useApiData } from '../../hooks/useApiData';
 
@@ -268,17 +269,14 @@ export function SettingsView({ isAdmin = true }: { isAdmin?: boolean }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            <span className="sm:hidden">Notifications</span>
-            <span className="hidden sm:inline">Paramètres &gt; Notifications</span>
-          </h1>
-          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Canaux d&apos;alerte (Telegram, Discord, e-mail), seuils de déclenchement et périodes
-            de silence.
-          </p>
-        </div>
+      <PageHeader
+        title="Paramètres"
+        description={
+          <>
+            Canaux d&apos;alerte (Telegram, Discord, e-mail), seuils de déclenchement et périodes de silence.
+          </>
+        }
+      >
         <div className="flex items-center gap-gutter-sm">
           <button
             type="button"
@@ -291,7 +289,7 @@ export function SettingsView({ isAdmin = true }: { isAdmin?: boolean }) {
             <span>{saving ? 'Enregistrement…' : 'Enregistrer'}</span>
           </button>
         </div>
-      </div>
+      </PageHeader>
 
       <FeedbackBanner feedback={feedback} onClose={() => setFeedback(null)} />
 

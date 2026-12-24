@@ -14,6 +14,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.deps import require_auth
 from app.models import BackupRun
+from app.services import backups as backups_service
 from app.services import settings_store
 from app.utils import human_duration, human_size, iso, utcnow
 
@@ -51,7 +52,16 @@ def repo_access(repo: str) -> tuple[str, str | None]:
       - ("ok", None) : dépôt configuré et accessible (ou distant non vérifiable).
     """
     conf_file = _backup_conf_dir() / f"{repo}.conf"
-    if not conf_file.is_file():
+    try:
+        # /etc/sentinel est réservé à root : une lecture refusée ne veut pas dire « absent ».
+        conf_file.parent.stat()
+        conf_file.stat()
+    except PermissionError:
+        return "unverified", (
+            "Aucune sauvegarde réussie enregistrée. La configuration n'est lisible que par root : "
+            "lancez une sauvegarde pour la vérifier."
+        )
+    except OSError:
         return "unconfigured", (
             f"Dépôt non configuré : fichier de configuration absent ({conf_file})."
         )
@@ -94,25 +104,39 @@ def list_repos(db: DbSession = Depends(get_db)) -> dict:
         last = db.scalar(
             select(BackupRun).where(BackupRun.target == repo).order_by(BackupRun.ts.desc()).limit(1)
         )
-        if last is None:
+        last_success = backups_service.repo_last_success(db, repo)
+        # Le timer nocturne réussit sans passer par la base : un échec plus ancien ne compte plus.
+        failure_is_latest = last is not None and (last_success is None or last.ts > last_success)
+        if failure_is_latest and last.status == "running":
+            status, label = "running", "Sauvegarde en cours"
+            detail = last.message or "Sauvegarde en cours…"
+            last_run = last.ts
+        elif failure_is_latest and last.status != "success":
+            status, label = "stale-test", "Dernière sauvegarde en échec"
+            detail = last.message or "La dernière exécution a échoué."
+            last_run = last.ts
+        elif last_success is None:
+            last_run = last.ts if last is not None else None
             access, reason = repo_access(repo)
             if access == "unreachable":
                 status, label = "unreachable", "Dépôt inaccessible"
                 detail = reason or "Dépôt inaccessible."
+            elif access == "unverified":
+                status, label = "unverified", "Jamais sauvegardé"
+                detail = reason or ""
             else:
                 status, label = "unconfigured", "Non configuré"
                 detail = reason or (
                     "Aucune sauvegarde enregistrée. Vérifiez que le dépôt est initialisé (restic init)."
                 )
-        elif last.status == "success" and (now - last.ts) <= timedelta(days=threshold):
+        elif (now - last_success) <= timedelta(days=threshold):
             status, label = "active", "Actif"
-            detail = f"Dernière sauvegarde réussie le {iso(last.ts)}."
-        elif last.status == "success":
+            detail = f"Dernière sauvegarde réussie le {iso(last_success)}."
+            last_run = last_success
+        else:
             status, label = "stale-test", "Test de restauration à faire"
             detail = f"Dernière sauvegarde il y a plus de {threshold} jours."
-        else:
-            status, label = "stale-test", "Dernière sauvegarde en échec"
-            detail = last.message or "La dernière exécution a échoué."
+            last_run = last_success
         data.append(
             {
                 "id": repo,
@@ -120,8 +144,8 @@ def list_repos(db: DbSession = Depends(get_db)) -> dict:
                 "status": status,
                 "status_label": label,
                 "detail": detail,
-                "last_run": iso(last.ts) if last else None,
-                "last_status": last.status if last else None,
+                "last_run": iso(last_run) if last_run else None,
+                "last_status": "success" if last_success is not None else (last.status if last else None),
             }
         )
     return {"data": data, "meta": {"status": "ok"}}

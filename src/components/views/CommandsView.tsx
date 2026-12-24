@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, CheckCircle2, Copy, Play, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Play, TriangleAlert } from 'lucide-react';
 import { api } from '../../api/client';
 import { CommandCatalogItemDto, CommandParamDto, CommandRunDto } from '../../api/types';
 import { FeedbackState, RouteId } from '../../types/sentinel';
 import { ConfirmModal } from '../ConfirmModal';
 import { FeedbackBanner } from '../FeedbackBanner';
+import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { errorMessage, useApiData } from '../../hooks/useApiData';
 import { formatDateTimeFr } from '../../lib/format';
@@ -161,20 +162,15 @@ export function CommandsView({ onNavigate }: CommandsViewProps) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Commandes prédéfinies
-          </h1>
-          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <PageHeader
+        title="Commandes prédéfinies"
+        description={
+          <>
             Catalogue de commandes autorisées (lecture seule incluse). Paramètres validés par le serveur ; la saisie libre est contrôlée.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <ShieldCheck className="w-3.5 h-3.5 text-success" aria-hidden="true" />
-          <span>Exécution auditée · sans shell</span>
-        </span>
-      </div>
+          </>
+        }
+        meta={catalog.data ? `${commands.length} commandes` : undefined}
+      />
 
       <FeedbackBanner feedback={feedback} onClose={() => setFeedback(null)} />
 

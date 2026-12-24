@@ -1,13 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  Boxes,
+  
   CheckCircle2,
   FileText,
   Play,
   RotateCw,
   Search,
   Square,
-  X,
   XCircle,
 } from 'lucide-react';
 import { api } from '../../api/client';
@@ -15,8 +14,11 @@ import { DockerContainerAction, DockerContainerDto, LogsDto } from '../../api/ty
 import { FeedbackState } from '../../types/sentinel';
 import { ConfirmModal } from '../ConfirmModal';
 import { FeedbackBanner } from '../FeedbackBanner';
+import { LogsDialog } from '../LogsDialog';
+import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { errorMessage, useApiData } from '../../hooks/useApiData';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { formatBytesFr, formatNumberFr } from '../../lib/format';
 
 const ACTION_LABELS: Record<DockerContainerAction, string> = {
@@ -71,6 +73,9 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
       .filter((stack) => stack.containers.length > 0);
   }, [stacks.data, filter, query]);
 
+  useAutoRefresh(stacks.reload, 30000);
+  const closeLogs = useCallback(() => setLogs(null), []);
+
   const openLogs = async (container: DockerContainerDto) => {
     setLogs({ container, loading: true, error: null, data: null });
     try {
@@ -103,24 +108,16 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Docker
-          </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <PageHeader
+        title="Docker"
+        description={
+          <>
             Conteneurs groupés par stack Compose. Actions unitaires avec confirmation et audit.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <Boxes className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-          <span>
-            {stacks.data?.meta
-              ? `${String(stacks.data.meta.stacks ?? '—')} stack(s) · ${String(stacks.data.meta.total ?? '—')} conteneur(s)`
-              : 'API /api/v1/docker/stacks'}
-          </span>
-        </span>
-      </div>
+          </>
+        }
+        onRefresh={stacks.reload}
+        refreshing={stacks.loading}
+      />
 
       <FeedbackBanner feedback={feedback} onClose={() => setFeedback(null)} />
 
@@ -130,13 +127,13 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
         <ErrorState message={stacks.error} onRetry={stacks.reload} />
       ) : (
         <>
-          <section className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+          <section className="grid grid-cols-3 gap-gutter-sm lg:gap-gutter-md">
             <article className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
               <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Conteneurs
               </span>
               <span className="font-mono text-mono-lg tabular-nums">{containerCount}</span>
-              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span className="hidden sm:block font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Toutes stacks confondues
               </span>
             </article>
@@ -147,7 +144,7 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
               <span className="font-mono text-mono-lg tabular-nums text-success">
                 {runningCount}
               </span>
-              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span className="hidden sm:block font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 État running
               </span>
             </article>
@@ -170,7 +167,7 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
               >
                 {exitedCount}
               </span>
-              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span className="hidden sm:block font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Arrêtés, en pause ou en erreur
               </span>
             </article>
@@ -202,7 +199,7 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
                 ))}
               </div>
 
-              <div className="relative">
+              <div className="relative w-full sm:w-auto">
                 <Search
                   className="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2"
                   aria-hidden="true"
@@ -213,7 +210,7 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Filtrer par nom, image ou stack…"
                   aria-label="Filtrer les conteneurs"
-                  className="pl-8 pr-3 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant font-body text-body-sm focus:border-accent focus:outline-none"
+                  className="w-full sm:w-72 pl-8 pr-3 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant font-body text-body-sm focus:border-accent focus:outline-none"
                 />
               </div>
             </div>
@@ -246,14 +243,14 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
                       )}
                     </div>
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
+                      <table className="w-full min-w-[820px] table-fixed text-left border-collapse">
                         <thead>
                           <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
-                            <th className="px-gutter-md py-gutter-sm">Conteneur</th>
-                            <th className="px-gutter-md py-gutter-sm">État</th>
-                            <th className="px-gutter-md py-gutter-sm">CPU</th>
-                            <th className="px-gutter-md py-gutter-sm">Mémoire</th>
-                            <th className="px-gutter-md py-gutter-sm">Ports</th>
+                            <th className="w-[26%] px-gutter-md py-gutter-sm">Conteneur</th>
+                            <th className="w-[20%] px-gutter-md py-gutter-sm">État</th>
+                            <th className="w-[9%] px-gutter-md py-gutter-sm">CPU</th>
+                            <th className="w-[17%] px-gutter-md py-gutter-sm">Mémoire</th>
+                            <th className="w-[14%] px-gutter-md py-gutter-sm">Ports</th>
                             <th className="px-gutter-md py-gutter-sm text-right">Actions</th>
                           </tr>
                         </thead>
@@ -300,7 +297,7 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
                                       ) : (
                                         <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                                       )}
-                                      <span>{isRunning ? 'Actif' : c.status_text || c.status}</span>
+                                      <span>{isRunning ? 'Actif' : 'Arrêté'}</span>
                                     </span>
                                     {c.health && (
                                       <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -323,7 +320,7 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
                                     ? ` / ${formatBytesFr(c.mem_limit_bytes)}`
                                     : ''}
                                 </td>
-                                <td className="px-gutter-md py-gutter-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                                <td className="px-gutter-md py-gutter-sm text-light-on-surface-variant dark:text-dark-on-surface-variant break-words">
                                   {c.ports.length > 0 ? c.ports.join(', ') : '—'}
                                 </td>
                                 <td className="px-gutter-md py-gutter-sm text-right whitespace-nowrap">
@@ -388,50 +385,18 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
             )}
           </section>
 
-          {logs && (
-            <section className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-sm">
-              <header className="flex items-center justify-between gap-gutter-sm">
-                <div className="flex flex-col min-w-0">
-                  <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                    Journaux · <span className="font-mono">{logs.container.name}</span>
-                  </h2>
-                  <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    GET /api/v1/docker/containers/{logs.container.id}/logs?tail=100
-                  </span>
-                </div>
-                <div className="flex items-center gap-gutter-xs shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => void openLogs(logs.container)}
-                    className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline font-label text-label-sm hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-                  >
-                    <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Actualiser</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLogs(null)}
-                    aria-label="Fermer les journaux"
-                    className="p-1.5 rounded border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-                  >
-                    <X className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </header>
-              {logs.loading ? (
-                <LoadingState label="Chargement des journaux…" />
-              ) : logs.error ? (
-                <ErrorState message={logs.error} onRetry={() => void openLogs(logs.container)} />
-              ) : logs.data && logs.data.lines.length > 0 ? (
-                <pre className="max-h-80 overflow-auto p-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm whitespace-pre-wrap break-words text-light-on-surface dark:text-dark-on-surface">
-                  {logs.data.lines.join('\n')}
-                </pre>
-              ) : (
-                <EmptyState message="Aucune ligne de journal pour ce conteneur." />
-              )}
-            </section>
-          )}
         </>
+      )}
+
+      {logs && (
+        <LogsDialog
+          name={logs.container.name}
+          loading={logs.loading}
+          error={logs.error}
+          data={logs.data}
+          onReload={() => void openLogs(logs.container)}
+          onClose={closeLogs}
+        />
       )}
 
       <ConfirmModal

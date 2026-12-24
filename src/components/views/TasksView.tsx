@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { CheckCircle2, Eye, HelpCircle, MinusCircle } from 'lucide-react';
+import { CheckCircle2, HelpCircle, MinusCircle } from 'lucide-react';
 import { api } from '../../api/client';
+import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { useApiData } from '../../hooks/useApiData';
 import { formatDateTimeFr } from '../../lib/format';
@@ -14,20 +15,16 @@ export function TasksView() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Tâches planifiées
-          </h1>
-          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <PageHeader
+        title="Tâches planifiées"
+        description={
+          <>
             Timers systemd et tâches cron système, dernier résultat et prochaine exécution. Consultation seule.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <Eye className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-          <span>GET /api/v1/tasks · lecture seule</span>
-        </span>
-      </div>
+          </>
+        }
+        onRefresh={tasks.reload}
+        refreshing={tasks.loading}
+      />
 
       {tasks.loading && !tasks.data ? (
         <LoadingState label="Chargement des tâches planifiées…" />
@@ -92,7 +89,7 @@ export function TasksView() {
                     <tbody className="font-mono text-mono-sm divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
                       {visible.map((task) => (
                         <tr key={task.id}>
-                          <td className="py-gutter-sm pr-gutter-md whitespace-nowrap">{task.name}</td>
+                          <td className="py-gutter-sm pr-gutter-md break-words min-w-[220px] max-w-[420px]">{task.name}</td>
                           <td className="py-gutter-sm pr-gutter-md whitespace-nowrap">{task.type}</td>
                           <td className="py-gutter-sm pr-gutter-md whitespace-nowrap">
                             {task.schedule || '—'}
@@ -101,7 +98,10 @@ export function TasksView() {
                             {task.last_result === 'success' ? (
                               <span className="inline-flex items-center gap-gutter-xs text-success font-label text-label-sm">
                                 <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>{task.last_result_label}</span>
+                                <span>
+                                  {task.last_result_label}
+                                  {task.last_run ? ` · ${formatDateTimeFr(task.last_run)}` : ''}
+                                </span>
                               </span>
                             ) : task.last_result === 'unavailable' ? (
                               <span className="inline-flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">

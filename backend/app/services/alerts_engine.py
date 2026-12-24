@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime, time as dt_time
+from datetime import datetime, time as dt_time, timedelta, timezone
 
 import httpx
 from sqlalchemy import select
@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.errors import AppError
 from app.integrations import notify, systemd
 from app.models import Alert
+from app.services import backups as backups_service
 from app.services import settings_store
 from app.services.metrics import collect_current
 from app.utils import utcnow
@@ -50,7 +51,7 @@ def should_notify(db: DbSession, severity: str, now_local: datetime | None = Non
     return False
 
 
-def default_snapshot() -> dict:
+def default_snapshot(db: DbSession | None = None) -> dict:
     current = collect_current()
     services: list[dict] = []
     for name in systemd.allowed_services():
@@ -63,7 +64,19 @@ def default_snapshot() -> dict:
         "partitions": current["partitions"],
         "ram_pct": current["memory"]["ram_pct"],
         "services": services,
+        "backups": backups_service.backup_entries(db) if db is not None else [],
     }
+
+
+def _parse_iso(value: object) -> datetime | None:
+    if isinstance(value, datetime):
+        return value.replace(tzinfo=None) if value.tzinfo else value
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc).replace(tzinfo=None)
+    except ValueError:
+        return None
 
 
 def evaluate(
@@ -73,7 +86,7 @@ def evaluate(
     notify_enabled: bool = True,
 ) -> list[Alert]:
     """Évalue les conditions, crée/résout les alertes et notifie les nouvelles."""
-    snapshot = snapshot or default_snapshot()
+    snapshot = snapshot if snapshot is not None else default_snapshot(db)
     values = settings_store.get_all(db)
     disk_threshold = float(values.get("disk_alert_threshold", 85))
     ram_threshold = float(values.get("ram_alert_threshold", 90))
@@ -126,6 +139,37 @@ def evaluate(
         )
 
     now = utcnow()
+    # Alerte de sauvegarde : uniquement si le snapshot fournit les dépôts
+    # (les tests unitaires qui passent un snapshot partiel gardent leur périmètre).
+    if "backups" in snapshot:
+        for item in snapshot.get("backups") or []:
+            name = item.get("name")
+            if not name:
+                continue
+            last_success = _parse_iso(item.get("last_success"))
+            stale = last_success is None or (now - last_success) > timedelta(
+                hours=backups_service.BACKUP_STALE_HOURS
+            )
+            if last_success is None:
+                description = (
+                    f"Aucune sauvegarde réussie enregistrée pour {name}. "
+                    f"Dernière réussite attendue depuis moins de {backups_service.BACKUP_STALE_HOURS} heures."
+                )
+            else:
+                description = (
+                    f"La dernière sauvegarde réussie de {name} date de plus de "
+                    f"{backups_service.BACKUP_STALE_HOURS} heures."
+                )
+            conditions.append(
+                (
+                    f"backup:{name}",
+                    "warning",
+                    f"Sauvegarde {name} en retard",
+                    description,
+                    "backup",
+                    stale,
+                )
+            )
     created: list[Alert] = []
     for code, severity, title, description, source, is_active in conditions:
         existing = db.scalar(select(Alert).where(Alert.code == code, Alert.active.is_(True)))

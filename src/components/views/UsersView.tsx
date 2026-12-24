@@ -14,6 +14,7 @@ import { UserDto } from '../../api/types';
 import { FeedbackState } from '../../types/sentinel';
 import { ConfirmModal } from '../ConfirmModal';
 import { FeedbackBanner } from '../FeedbackBanner';
+import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { errorMessage, useApiData } from '../../hooks/useApiData';
 
@@ -120,20 +121,16 @@ export function UsersView() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Utilisateurs
-          </h1>
-          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <PageHeader
+        title="Utilisateurs"
+        description={
+          <>
             Comptes administrateurs et lecture seule. Réservé aux administrateurs.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <ShieldCheck className="w-3.5 h-3.5 text-success" aria-hidden="true" />
-          <span>Gestion des accès</span>
-        </span>
-      </div>
+          </>
+        }
+        onRefresh={users.reload}
+        refreshing={users.loading}
+      />
 
       <FeedbackBanner feedback={feedback} onClose={() => setFeedback(null)} />
 
@@ -257,13 +254,6 @@ export function UsersView() {
       <section className="rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline overflow-hidden">
         <header className="px-gutter-md py-gutter-sm border-b border-light-outline dark:border-dark-outline flex items-center justify-between gap-gutter-sm">
           <h2 className="font-title text-title-sm">Comptes</h2>
-          <button
-            type="button"
-            onClick={users.reload}
-            className="font-label text-label-sm text-accent hover:underline"
-          >
-            Actualiser
-          </button>
         </header>
         <div className="p-gutter-sm lg:p-gutter-md">
           {users.loading && !users.data ? (

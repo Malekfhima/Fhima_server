@@ -12,6 +12,7 @@ import { ApiMeta, BackupRepoDto, JobDto } from '../../api/types';
 import { FeedbackState } from '../../types/sentinel';
 import { ConfirmModal } from '../ConfirmModal';
 import { FeedbackBanner } from '../FeedbackBanner';
+import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { errorMessage, useApiData } from '../../hooks/useApiData';
 import { formatDateTimeFr } from '../../lib/format';
@@ -40,6 +41,7 @@ export function BackupsView({ isAdmin = true }: { isAdmin?: boolean }) {
   );
   const [selectedRepo, setSelectedRepo] = useState<string>('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [restoreModalOpen, setRestoreModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [activeJob, setActiveJob] = useState<JobDto | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
@@ -60,12 +62,19 @@ export function BackupsView({ isAdmin = true }: { isAdmin?: boolean }) {
         .then((job) => {
           setActiveJob(job);
           if (job.status === 'success' || job.status === 'failed') {
+            const isRestore = job.type === 'backup_restore_test';
+            const output = (job.result as { details?: { output?: string } } | undefined)?.details?.output;
+            const detail = output ? ` Détail : ${String(output).slice(-500)}` : '';
             setFeedback({
               tone: job.status === 'success' ? 'success' : 'error',
               message:
                 job.status === 'success'
-                  ? `Sauvegarde terminée : ${job.message}`
-                  : `Échec de la sauvegarde : ${job.message}`,
+                  ? isRestore
+                    ? `Test de restauration réussi : ${job.message}`
+                    : `Sauvegarde terminée : ${job.message}`
+                  : isRestore
+                    ? `Échec du test de restauration : ${job.message}${detail}`
+                    : `Échec de la sauvegarde : ${job.message}${detail}`,
             });
             data.reload();
           }
@@ -81,6 +90,27 @@ export function BackupsView({ isAdmin = true }: { isAdmin?: boolean }) {
   const openModal = () => {
     setSelectedRepo(repos.length === 1 ? repos[0].name : selectedRepo || repos[0]?.name || '');
     setModalOpen(true);
+  };
+
+  const openRestoreModal = () => {
+    setSelectedRepo(repos.length === 1 ? repos[0].name : selectedRepo || repos[0]?.name || '');
+    setRestoreModalOpen(true);
+  };
+
+  const launchRestore = async () => {
+    if (!selectedRepo) return;
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const job = await api.restoreTestBackup(selectedRepo);
+      setActiveJob(job);
+      setFeedback({ tone: 'info', message: `Test de restauration lancé sur ${selectedRepo} (tâche ${job.id.slice(0, 8)}).` });
+      data.reload();
+    } catch (err: unknown) {
+      setFeedback({ tone: 'error', message: errorMessage(err) });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const launch = async () => {
@@ -101,27 +131,39 @@ export function BackupsView({ isAdmin = true }: { isAdmin?: boolean }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Sauvegardes
-          </h1>
-          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <PageHeader
+        title="Sauvegardes"
+        description={
+          <>
             Dépôts Restic configurés, historique des exécutions et lancement confirmé.
-          </p>
-        </div>
+          </>
+        }
+        onRefresh={data.reload}
+        refreshing={data.loading}
+      >
         {isAdmin && (
-          <button
-            type="button"
-            disabled={repos.length === 0 || submitting || (activeJob !== null && (activeJob.status === 'queued' || activeJob.status === 'running'))}
-            onClick={openModal}
-            className="inline-flex items-center gap-gutter-xs whitespace-nowrap px-gutter-sm sm:px-gutter-md py-gutter-xs sm:py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md lg:text-label-lg hover:opacity-90 transition-opacity duration-state-change disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <Play className="w-4 h-4" aria-hidden="true" />
-            <span>Lancer une sauvegarde</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-gutter-sm">
+            <button
+              type="button"
+              disabled={repos.length === 0 || submitting || (activeJob !== null && (activeJob.status === 'queued' || activeJob.status === 'running'))}
+              onClick={openRestoreModal}
+              className="inline-flex items-center gap-gutter-xs whitespace-nowrap px-gutter-sm sm:px-gutter-md py-gutter-xs sm:py-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-label text-label-md lg:text-label-lg hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <CheckCircle2 className="w-4 h-4 text-success" aria-hidden="true" />
+              <span>Tester la restauration</span>
+            </button>
+            <button
+              type="button"
+              disabled={repos.length === 0 || submitting || (activeJob !== null && (activeJob.status === 'queued' || activeJob.status === 'running'))}
+              onClick={openModal}
+              className="inline-flex items-center gap-gutter-xs whitespace-nowrap px-gutter-sm sm:px-gutter-md py-gutter-xs sm:py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md lg:text-label-lg hover:opacity-90 transition-opacity duration-state-change disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Play className="w-4 h-4" aria-hidden="true" />
+              <span>Lancer une sauvegarde</span>
+            </button>
+          </div>
         )}
-      </div>
+      </PageHeader>
 
       {repos.length > 0 && isAdmin && (
         <div className="flex flex-col gap-gutter-xs max-w-sm">
@@ -173,10 +215,10 @@ export function BackupsView({ isAdmin = true }: { isAdmin?: boolean }) {
             </section>
           )}
 
-          {repos.filter((r) => r.status === 'stale-test' || r.status === 'unconfigured' || r.status === 'unreachable').length > 0 && (
+          {repos.filter((r) => ['stale-test', 'unconfigured', 'unreachable', 'unverified'].includes(r.status)).length > 0 && (
             <section className="flex flex-col gap-gutter-sm">
               {repos
-                .filter((r) => r.status === 'stale-test' || r.status === 'unconfigured' || r.status === 'unreachable')
+                .filter((r) => ['stale-test', 'unconfigured', 'unreachable', 'unverified'].includes(r.status))
                 .map((repo) => (
                   <div
                     key={repo.id}
@@ -247,7 +289,7 @@ export function BackupsView({ isAdmin = true }: { isAdmin?: boolean }) {
                   <div
                     key={repo.id}
                     className={`p-gutter-md rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border flex flex-col gap-gutter-xs ${
-                      repo.status === 'stale-test' || repo.status === 'unreachable'
+                      ['stale-test', 'unreachable', 'unverified'].includes(repo.status)
                         ? 'border-warning/40'
                         : repo.status === 'unconfigured'
                           ? 'border-dashed border-light-outline dark:border-dark-outline'
@@ -261,7 +303,7 @@ export function BackupsView({ isAdmin = true }: { isAdmin?: boolean }) {
                           <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{repo.status_label}</span>
                         </span>
-                      ) : repo.status === 'stale-test' || repo.status === 'unreachable' ? (
+                      ) : ['stale-test', 'unreachable', 'unverified'].includes(repo.status) ? (
                         <span className="inline-flex items-center gap-gutter-xs text-warning font-label text-label-sm shrink-0">
                           <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{repoLabel(repo)}</span>
@@ -348,13 +390,27 @@ export function BackupsView({ isAdmin = true }: { isAdmin?: boolean }) {
         icon={<Archive className="w-5 h-5 text-accent shrink-0" aria-hidden="true" />}
         title="Lancer une sauvegarde ?"
         target={selectedRepo || '—'}
-        consequence="Conséquence : une sauvegarde Restic est lancée immédiatement. Une lecture disque soutenue est possible pendant l'exécution. L'action sera inscrite au journal d'audit."
+        consequence="Conséquence : une sauvegarde Restic de /home/fhima est lancée immédiatement. Une lecture disque soutenue est possible pendant l'exécution. L'action sera inscrite au journal d'audit."
         confirmLabel={submitting ? 'Lancement…' : 'Confirmer le lancement'}
         onConfirm={() => {
           setModalOpen(false);
           void launch();
         }}
         onClose={() => setModalOpen(false)}
+      />
+
+      <ConfirmModal
+        open={restoreModalOpen}
+        icon={<CheckCircle2 className="w-5 h-5 text-success shrink-0" aria-hidden="true" />}
+        title="Tester la restauration ?"
+        target={selectedRepo || '—'}
+        consequence="Conséquence : un fichier témoin est restauré dans un dossier temporaire puis vérifié. Le dossier temporaire est supprimé à la fin. L'action sera inscrite au journal d'audit."
+        confirmLabel={submitting ? 'Lancement…' : 'Confirmer le test'}
+        onConfirm={() => {
+          setRestoreModalOpen(false);
+          void launchRestore();
+        }}
+        onClose={() => setRestoreModalOpen(false)}
       />
     </>
   );

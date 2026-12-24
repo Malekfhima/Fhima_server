@@ -18,11 +18,15 @@ dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh stack
 dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh stack-update traefik
 dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh stack-update nextcloud
 
-# Sauvegardes restic
+# Sauvegardes restic et test de restauration (une ligne exacte par dépôt)
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/backup-run.sh fhima
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/backup-restore-test.sh fhima
+# Anciens dépôts conservés si BACKUP_REPOS les liste encore :
 dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/backup-run.sh restic-nas
 dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/backup-run.sh b2-offsite
 
-# Nettoyage APT, journal, lecture UFW et Tailscale
+# Nettoyage APT, journal, lecture Fail2ban, UFW et Tailscale
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/fail2ban-status.sh
 dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/apt-purge.sh
 dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/journal-vacuum.sh
 dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/ufw-status.sh

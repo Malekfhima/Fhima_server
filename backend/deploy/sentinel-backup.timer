@@ -1,0 +1,11 @@
+[Unit]
+Description=Sentinel Ubuntu — sauvegarde restic quotidienne
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=600
+Persistent=true
+Unit=sentinel-backup.service
+
+[Install]
+WantedBy=timers.target

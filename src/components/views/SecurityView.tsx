@@ -1,5 +1,6 @@
-import { HelpCircle, ShieldCheck } from 'lucide-react';
+import { HelpCircle } from 'lucide-react';
 import { api } from '../../api/client';
+import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { useApiData } from '../../hooks/useApiData';
 
@@ -26,20 +27,16 @@ export function SecurityView() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-md lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Sécurité
-          </h1>
-          <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <PageHeader
+        title="Sécurité"
+        description={
+          <>
             Échecs SSH, IP bannies par Fail2ban, ports à l&apos;écoute et état UFW. Consultation seule.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <ShieldCheck className="w-3.5 h-3.5 text-success" aria-hidden="true" />
-          <span>GET /api/v1/security · lecture seule</span>
-        </span>
-      </div>
+          </>
+        }
+        onRefresh={security.reload}
+        refreshing={security.loading}
+      />
 
       {security.loading && !security.data ? (
         <LoadingState label="Chargement de l’état de sécurité…" />
@@ -69,7 +66,7 @@ export function SecurityView() {
               <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 IP bannies (Fail2ban)
               </span>
-              <span className="font-mono text-mono-lg tabular-nums text-warning">
+              <span className={`font-mono text-mono-lg tabular-nums ${bannedRows.length > 0 ? 'text-warning' : ''}`}>
                 {jails !== null ? bannedRows.length : 'Indisponible'}
               </span>
             </article>
@@ -96,7 +93,7 @@ export function SecurityView() {
             </article>
           </section>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-start">
             <section className="p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-md">
               <h2 className="font-title text-title-sm">IP bannies par Fail2ban</h2>
               {jails === null ? (
@@ -106,7 +103,7 @@ export function SecurityView() {
               ) : bannedRows.length === 0 ? (
                 <EmptyState message="Aucune adresse IP bannie." />
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-auto max-h-[480px]">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
@@ -138,7 +135,7 @@ export function SecurityView() {
               ) : ports.length === 0 ? (
                 <EmptyState message="Aucun port à l’écoute retourné par l’API." />
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-auto max-h-[480px]">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
@@ -148,8 +145,8 @@ export function SecurityView() {
                       </tr>
                     </thead>
                     <tbody className="font-mono text-mono-sm divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-                      {ports.map((row) => (
-                        <tr key={`${row.proto}-${row.address}-${row.port}`}>
+                      {ports.map((row, index) => (
+                        <tr key={`${row.proto}-${row.address}-${row.port}-${index}`}>
                           <td className="py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap">
                             {row.port}/{row.proto}
                           </td>
