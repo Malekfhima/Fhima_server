@@ -1,0 +1,110 @@
+# Sentinel Ubuntu — à lancer SUR le serveur. Mode d'emploi : docker/README.md
+#
+# Le backend administre l'hôte : il lui faut privileged + pid: host.
+# Un accès root dans ce conteneur équivaut à un accès root sur le serveur.
+# Tout écoute sur 127.0.0.1 ; la publication HTTPS passe par Tailscale Serve.
+name: sentinel
+
+services:
+  docker-proxy:
+    extends:
+      file: backend/deploy/docker-compose.proxy.yml
+      service: docker-socket-proxy
+    # Remplace le filtre de l'image (voir l'en-tête du fichier) ; les variables
+    # CONTAINERS, POST, ALLOW_*… du fichier d'origine sont donc sans effet ici.
+    command: ["haproxy", "-f", "/etc/sentinel-proxy.cfg"]
+    volumes:
+      - ./docker/docker-proxy.cfg:/etc/sentinel-proxy.cfg:ro
+
+  init:
+    image: sentinel-backend
+    build: &backend-build
+      context: ./backend
+      args:
+        APP_UID: ${APP_UID:-1000}
+        APP_GID: ${APP_GID:-1000}
+    user: root
+    command: ["/opt/sentinel/docker/init-db.sh"]
+    network_mode: none
+    restart: "no"
+    environment:
+      DATABASE_URL: sqlite:////var/lib/sentinel/dashboard.db
+    volumes:
+      - /var/lib/sentinel:/var/lib/sentinel
+
+  backend:
+    image: sentinel-backend
+    build: *backend-build
+    container_name: sentinel-backend
+    restart: unless-stopped
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      docker-proxy:
+        condition: service_started
+    network_mode: host
+    pid: host
+    privileged: true
+    # Lecture du journal systemd de l'hôte.
+    group_add:
+      - "${JOURNAL_GID:-999}"
+    env_file: .env
+    environment:
+      APP_ENV: production
+      APP_SECRET_KEY: ${APP_SECRET_KEY:?APP_SECRET_KEY manquante dans .env (voir docker/README.md)}
+      DATABASE_URL: sqlite:////var/lib/sentinel/dashboard.db
+      DOCKER_PROXY_URL: http://127.0.0.1:2375
+      UPLOADS_ROOT: ${UPLOADS_ROOT:-/home/fhima}
+      SCRIPTS_DIR: /opt/sentinel/scripts
+      ENABLE_SUDO: "true"
+    volumes:
+      - /var/lib/sentinel:/var/lib/sentinel
+      - type: bind
+        source: ${UPLOADS_ROOT:-/home/fhima}
+        target: ${UPLOADS_ROOT:-/home/fhima}
+        bind:
+          create_host_path: false
+      - /etc/sentinel:/etc/sentinel:ro
+      # systemd (D-Bus), udev, reboot-required
+      - /run:/run:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - /etc/localtime:/etc/localtime:ro
+      # Mises à jour APT (lecture seule)
+      - /etc/apt:/etc/apt:ro
+      - /var/lib/apt:/var/lib/apt:ro
+      - /var/lib/dpkg:/var/lib/dpkg:ro
+      # Tâches cron (lecture seule)
+      - /etc/crontab:/etc/crontab:ro
+      - /etc/cron.d:/etc/cron.d:ro
+      - /etc/cron.hourly:/etc/cron.hourly:ro
+      - /etc/cron.daily:/etc/cron.daily:ro
+      - /etc/cron.weekly:/etc/cron.weekly:ro
+      - /etc/cron.monthly:/etc/cron.monthly:ro
+      # Disques montés sous /mnt (occupation)
+      - /mnt:/mnt:ro,rslave
+    healthcheck:
+      # 401 attendu : l'API répond et demande une session.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import httpx,sys; sys.exit(httpx.get('http://127.0.0.1:8000/api/v1/health').status_code != 401)"
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+
+  frontend:
+    image: sentinel-frontend
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    container_name: sentinel-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    network_mode: host
+    environment:
+      FRONTEND_PORT: ${FRONTEND_PORT:-4173}
+      NGINX_ENVSUBST_FILTER: ^FRONTEND_PORT$
