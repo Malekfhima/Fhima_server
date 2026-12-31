@@ -14,6 +14,7 @@ import {
   Globe,
   HardDrive,
   Menu,
+  MonitorSmartphone,
   Moon,
   LogOut,
   ScrollText,
@@ -153,6 +154,7 @@ export function Layout({
       items: [
         { id: 'settings', label: 'Paramètres', icon: Settings },
         { id: 'users', label: 'Utilisateurs', icon: Users, adminOnly: true },
+        { id: 'sessions', label: 'Sessions actives', icon: MonitorSmartphone, adminOnly: true },
       ],
     },
   ];

@@ -18,6 +18,7 @@ const ROUTES: readonly RouteId[] = [
   'audit',
   'settings',
   'users',
+  'sessions',
 ];
 
 function readRoute(): RouteId {

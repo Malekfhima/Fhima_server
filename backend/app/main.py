@@ -27,6 +27,7 @@ from app.routers import (
     metrics,
     security,
     services,
+    sessions,
     sites,
     storage,
     tasks,
@@ -157,6 +158,7 @@ def create_app() -> FastAPI:
         settings_router,
         audit,
         users,
+        sessions,
     )
     for module in routers:
         app.include_router(module.router, prefix=API_PREFIX)

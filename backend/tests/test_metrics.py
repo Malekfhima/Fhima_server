@@ -147,7 +147,8 @@ def test_purge_old(db):
     assert db.query(MetricRollup).count() == 2
 
 
-def test_sse_format_and_metrics_generator():
+def test_sse_format_and_metrics_generator(monkeypatch):
+    monkeypatch.setattr("app.routers.events.session_is_live", lambda _session_id: True)
     assert sse_format("x", {"a": 1}) == 'event: x\ndata: {"a": 1}\n\n'
 
     class FakeRequest:
@@ -155,7 +156,7 @@ def test_sse_format_and_metrics_generator():
             return False
 
     async def collect_first():
-        generator = metrics_generator(FakeRequest(), 5)
+        generator = metrics_generator(FakeRequest(), 5, session_id=1)
         chunk = await generator.__anext__()
         await generator.aclose()
         return chunk

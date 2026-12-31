@@ -24,6 +24,17 @@ export interface UserDto {
   created_at: string;
 }
 
+export interface SessionDto {
+  id: number;
+  username: string;
+  role: string;
+  ip: string | null;
+  user_agent: string | null;
+  created_at: string;
+  expires_at: string;
+  is_current: boolean;
+}
+
 export interface UserCreateRequest {
   username: string;
   password: string;

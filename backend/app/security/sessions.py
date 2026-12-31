@@ -6,9 +6,11 @@ import hmac
 import secrets
 from datetime import timedelta
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.config import get_settings
+from app.db import new_session
 from app.models import Session as SessionRow
 from app.models import User
 from app.utils import utcnow
@@ -68,6 +70,21 @@ def clear_session_cookie(response) -> None:
         secure=settings.cookie_secure,
         samesite="strict",
     )
+
+
+def live_session_filter() -> tuple:
+    """Conditions SQL d'une session ni révoquée ni expirée."""
+    return SessionRow.revoked_at.is_(None), SessionRow.expires_at > utcnow()
+
+
+def session_is_live(session_id: int) -> bool:
+    """Relit la base : utilisé par les flux SSE, ouverts bien après le contrôle d'accès."""
+    db = new_session()
+    try:
+        query = select(SessionRow.id).where(SessionRow.id == session_id, *live_session_filter())
+        return db.scalar(query) is not None
+    finally:
+        db.close()
 
 
 def revoke_session(db: DbSession, session: SessionRow) -> None:

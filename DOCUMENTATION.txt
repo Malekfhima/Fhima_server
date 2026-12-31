@@ -477,6 +477,11 @@ Points d'authentification côté navigateur :
     POST   /api/v1/users/{id}/reset-password      réinitialiser un mot de passe
     DELETE /api/v1/users/{id}                     supprimer un compte (sauf dernier admin)
 
+  Sessions actives (administrateurs uniquement)
+    GET    /api/v1/sessions                       sessions ouvertes (compte, IP, appareil, dates)
+    DELETE /api/v1/sessions/{id}                  fermer une session (sauf la session actuelle)
+    POST   /api/v1/sessions/revoke-others         fermer les autres sessions de son compte
+
   Métriques et flux SSE
     GET  /api/v1/metrics/current                  instantané (CPU, load, RAM, swap, disques, température, réseau, uptime)
     GET  /api/v1/metrics/history?range=24h|7d|30d&metric=cpu_pct

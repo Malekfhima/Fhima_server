@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
+from collections.abc import Iterable, Iterator
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
@@ -14,6 +16,7 @@ from app.deps import AuthContext, require_admin, require_auth
 from app.errors import AppError
 from app.integrations import docker_proxy, systemd
 from app.models import Job
+from app.security.sessions import session_is_live
 from app.services import jobs as jobs_service
 from app.services.metrics import collect_current
 
@@ -26,14 +29,18 @@ _SSE_HEADERS = {
 }
 
 
+# Intervalle minimal entre deux contrôles de session dans le flux de journaux.
+_SESSION_CHECK_S = 2.0
+
+
 def sse_format(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
-async def metrics_generator(request: Request, interval: int):
+async def metrics_generator(request: Request, interval: int, session_id: int):
     """Générateur SSE des métriques (une poussée immédiate, puis toutes les N secondes)."""
     while True:
-        if await request.is_disconnected():
+        if await request.is_disconnected() or not session_is_live(session_id):
             return
         yield sse_format("metrics", collect_current())
         await asyncio.sleep(interval)
@@ -42,14 +49,25 @@ async def metrics_generator(request: Request, interval: int):
 @router.get("/metrics")
 async def metrics_stream(
     request: Request,
-    _auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_auth),
 ) -> StreamingResponse:
     interval = max(1, int(get_settings().metrics_interval_s))
     return StreamingResponse(
-        metrics_generator(request, interval),
+        metrics_generator(request, interval, auth.session.id),
         media_type="text/event-stream",
         headers=_SSE_HEADERS,
     )
+
+
+def log_generator(lines: Iterable[str], session_id: int) -> Iterator[str]:
+    """Lignes de journal au format SSE, jusqu'à la fermeture de la session."""
+    checked_at = time.monotonic()
+    for line in lines:
+        if time.monotonic() - checked_at >= _SESSION_CHECK_S:
+            if not session_is_live(session_id):
+                return
+            checked_at = time.monotonic()
+        yield sse_format("log", {"line": line})
 
 
 @router.get("/logs")
@@ -58,7 +76,7 @@ def logs_stream(
     unit: str | None = Query(default=None, max_length=32),
     container: str | None = Query(default=None, max_length=128),
     tail: int = Query(default=100, ge=0, le=500),
-    _auth: AuthContext = Depends(require_admin),
+    auth: AuthContext = Depends(require_admin),
 ) -> StreamingResponse:
     if source == "journal":
         if not unit:
@@ -71,11 +89,11 @@ def logs_stream(
         docker_proxy.validate_container_ref(container)
         lines = docker_proxy.stream_logs(container, tail)
 
-    def generator():
-        for line in lines:
-            yield sse_format("log", {"line": line})
-
-    return StreamingResponse(generator(), media_type="text/event-stream", headers=_SSE_HEADERS)
+    return StreamingResponse(
+        log_generator(lines, auth.session.id),
+        media_type="text/event-stream",
+        headers=_SSE_HEADERS,
+    )
 
 
 @router.get("/jobs/{job_id}")

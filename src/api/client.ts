@@ -30,6 +30,7 @@ import {
   NotificationSettingsUpdate,
   SecurityDto,
   ServiceDto,
+  SessionDto,
   SessionResponse,
   SiteDto,
   TaskDto,
@@ -334,6 +335,19 @@ export const api = {
     return requestData<void>(`/users/${encodeURIComponent(String(userId))}`, {
       method: 'DELETE',
     });
+  },
+
+  // Sessions actives (administrateurs uniquement).
+  getSessions(): Promise<SessionDto[]> {
+    return requestData<SessionDto[]>('/sessions');
+  },
+  revokeSession(sessionId: number): Promise<void> {
+    return requestData<void>(`/sessions/${encodeURIComponent(String(sessionId))}`, {
+      method: 'DELETE',
+    });
+  },
+  revokeOtherSessions(): Promise<{ revoked: number }> {
+    return requestData<{ revoked: number }>('/sessions/revoke-others', { method: 'POST' });
   },
 
   getNotificationSettings(): Promise<NotificationSettingsDto> {

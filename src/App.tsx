@@ -18,6 +18,7 @@ import { MaintenanceView } from './components/views/MaintenanceView';
 import { OverviewView } from './components/views/OverviewView';
 import { SecurityView } from './components/views/SecurityView';
 import { ServicesView } from './components/views/ServicesView';
+import { SessionsView } from './components/views/SessionsView';
 import { SettingsView } from './components/views/SettingsView';
 import { SitesView } from './components/views/SitesView';
 import { TasksView } from './components/views/TasksView';
@@ -28,7 +29,7 @@ import { RouteId } from './types/sentinel';
 const THEME_KEY = 'sentinel-theme-v1';
 
 // Écrans réservés aux administrateurs. Le backend applique aussi ce contrôle.
-const ADMIN_ROUTES: RouteId[] = ['files', 'commands', 'audit', 'users'];
+const ADMIN_ROUTES: RouteId[] = ['files', 'commands', 'audit', 'users', 'sessions'];
 
 function loadDarkMode(): boolean {
   try {
@@ -186,6 +187,7 @@ export default function App() {
           {effectiveRoute === 'audit' && isAdmin && <AuditView />}
           {effectiveRoute === 'settings' && <SettingsView isAdmin={!!isAdmin} />}
           {effectiveRoute === 'users' && isAdmin && <UsersView />}
+          {effectiveRoute === 'sessions' && isAdmin && <SessionsView />}
         </Layout>
       )}
     </>
