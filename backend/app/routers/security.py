@@ -1,6 +1,8 @@
 """Sécurité de l'hôte : échecs SSH, Fail2ban, ports ouverts, UFW."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 from fastapi import APIRouter, Depends
 
 from app.deps import require_auth
@@ -11,10 +13,10 @@ router = APIRouter(prefix="/security", tags=["security"], dependencies=[Depends(
 
 @router.get("")
 def overview() -> dict:
-    ssh_failures = hostsec.ssh_failures_24h()
-    fail2ban = hostsec.fail2ban_status()
-    ports = hostsec.open_ports()
-    ufw = hostsec.ufw_status()
+    # Sondes indépendantes et lentes (journal, scripts root) : les lancer ensemble.
+    probes = (hostsec.ssh_failures_24h, hostsec.fail2ban_status, hostsec.open_ports, hostsec.ufw_status)
+    with ThreadPoolExecutor(max_workers=len(probes)) as pool:
+        ssh_failures, fail2ban, ports, ufw = pool.map(lambda probe: probe(), probes)
     warnings: list[str] = []
     if ssh_failures is None:
         warnings.append("Journaux SSH indisponibles.")

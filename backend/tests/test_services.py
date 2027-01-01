@@ -33,7 +33,7 @@ def test_services_list(auth, monkeypatch):
     first = data[0]
     assert first["status"] == "active"
     assert first["enabled"] is True
-    assert first["memory"] == "15.0 Mo"
+    assert first["memory"] == "15,0 Mo"
     assert first["unit"] == "ssh.service"
 
 

@@ -69,6 +69,11 @@ class Settings(BaseSettings):
         return self.csv(self.allowed_stacks)
 
     @property
+    def updatable_stacks_list(self) -> list[str]:
+        """Sentinel ne peut pas se recréer lui-même ; « sans-stack » n'est pas un projet Compose."""
+        return [name for name in self.allowed_stacks_list if name not in ("sentinel", "sans-stack")]
+
+    @property
     def allowed_services_list(self) -> list[str]:
         return self.csv(self.allowed_services)
 

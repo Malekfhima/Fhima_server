@@ -89,7 +89,7 @@ def service_status(name: str) -> dict:
     memory_raw = props.get("MemoryCurrent", "")
     try:
         memory_bytes = int(memory_raw)
-        memory = f"{round(memory_bytes / 1048576, 1)} Mo"
+        memory = f"{memory_bytes / 1048576:.1f} Mo".replace(".", ",")
     except (TypeError, ValueError):
         memory = "—"
 

@@ -1,3 +1,5 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -76,8 +78,8 @@
   --color-dark-outline-variant: #1B2430;
 
   --radius-sm: 4px;
-  --radius: 8px;
-  --radius-DEFAULT: 8px;
+  --radius: 10px;
+  --radius-DEFAULT: 10px;
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-full: 9999px;
@@ -91,12 +93,12 @@
   --spacing-page-margin: 24px;
   --spacing-page-margin-mobile: 16px;
 
-  --font-display: "Inter", sans-serif;
-  --font-headline: "Inter", sans-serif;
-  --font-title: "Inter", sans-serif;
-  --font-body: "Inter", sans-serif;
-  --font-label: "Inter", sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
+  --font-display: "Inter Variable", system-ui, sans-serif;
+  --font-headline: "Inter Variable", system-ui, sans-serif;
+  --font-title: "Inter Variable", system-ui, sans-serif;
+  --font-body: "Inter Variable", system-ui, sans-serif;
+  --font-label: "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
   --text-display-lg: 36px;
   --text-display-lg--line-height: 44px;
@@ -188,6 +190,19 @@
     --color-danger: #F85149;
   }
 
+  select {
+    appearance: none;
+    padding-right: 32px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237C8BA1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, currentColor 25%, transparent) transparent;
+  }
+
   button,
   [role="button"] {
     cursor: pointer;
@@ -207,5 +222,96 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Hors des calques Tailwind : ces règles doivent l'emporter sur les utilitaires des cellules. */
+
+/* Téléphone : chaque ligne de tableau devient une fiche « libellé : valeur ». */
+@media (max-width: 767px) {
+  .rtable,
+  .rtable tbody,
+  .rtable tr {
+    display: block;
+  }
+
+  .rtable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .rtable tr {
+    padding-block: 12px;
+  }
+
+  .rtable-flush tr {
+    padding-inline: 16px;
+  }
+
+  .rtable td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    max-width: none;
+    padding: 3px 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .rtable td[data-label]:not(:first-child, [data-label="Actions"])::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font: 500 12px/16px var(--font-label);
+    color: var(--color-light-on-surface-variant);
+  }
+
+  .dark .rtable td[data-label]:not(:first-child, [data-label="Actions"])::before {
+    color: var(--color-dark-on-surface-variant);
+  }
+
+  .rtable td:first-child {
+    justify-content: flex-start;
+    padding-bottom: 6px;
+    text-align: left;
+    font-weight: 600;
+  }
+
+  .rtable td[data-label="Actions"] {
+    justify-content: flex-end;
+    padding-top: 8px;
+  }
+}
+
+/* Grille de deux cartes : la dernière, si elle est seule sur sa ligne, prend toute la largeur. */
+@media (max-width: 1023px) {
+  main > .grid.grid-cols-2 > :last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+}
+
+/* Écran tactile : cibles assez grandes, et pas de zoom automatique d'iOS dans les champs. */
+@media (max-width: 1023px) {
+  main button,
+  main select,
+  main input:not([type="checkbox"], [type="radio"], [type="file"]) {
+    min-height: 40px;
+  }
+
+  main button:has(> svg:only-child) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+  }
+
+  input:not([type="checkbox"], [type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }

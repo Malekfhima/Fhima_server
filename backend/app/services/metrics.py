@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import psutil
-from sqlalchemy import delete, select
+from sqlalchemy import Integer, cast, delete, func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.config import get_settings
@@ -270,38 +270,25 @@ def history(db: DbSession, range_: str, metric: str, now: datetime | None = None
     since = now - timedelta(seconds=_RANGE_SECONDS[range_])
 
     if range_ == "24h":
-        rows = db.scalars(
-            select(MetricSample).where(MetricSample.ts >= since).order_by(MetricSample.ts.asc())
+        # Agrégation par SQLite : charger 17 000 mesures en mémoire prenait des secondes.
+        column = getattr(MetricSample, metric)
+        bucket = cast(func.strftime("%s", MetricSample.ts), Integer).op("/")(300)
+        rows = db.execute(
+            select(bucket, func.avg(column), func.min(column), func.max(column), func.count(column))
+            .where(MetricSample.ts >= since, column.is_not(None))
+            .group_by(bucket)
+            .order_by(bucket)
         ).all()
-        buckets: dict[int, dict] = {}
-        for row in rows:
-            value = getattr(row, metric, None)
-            if value is None:
-                continue
-            epoch = int(row.ts.replace(tzinfo=timezone.utc).timestamp())
-            bucket = epoch - (epoch % 300)
-            item = buckets.get(bucket)
-            if item is None:
-                buckets[bucket] = {"avg": float(value), "min": float(value), "max": float(value), "count": 1}
-            else:
-                item["count"] += 1
-                item["avg"] += float(value)
-                item["min"] = min(item["min"], float(value))
-                item["max"] = max(item["max"], float(value))
-        points = []
-        for bucket in sorted(buckets):
-            item = buckets[bucket]
-            ts = datetime.fromtimestamp(bucket, tz=timezone.utc).replace(tzinfo=None)
-            points.append(
-                {
-                    "ts": iso(ts),
-                    "avg": round(item["avg"] / item["count"], 2),
-                    "min": round(item["min"], 2),
-                    "max": round(item["max"], 2),
-                    "count": item["count"],
-                }
-            )
-        return points
+        return [
+            {
+                "ts": iso(datetime.fromtimestamp(slot * 300, tz=timezone.utc)),
+                "avg": round(avg, 2),
+                "min": round(low, 2),
+                "max": round(high, 2),
+                "count": count,
+            }
+            for slot, avg, low, high, count in rows
+        ]
 
     resolution = "5m" if range_ == "7d" else "1h"
     rows = db.scalars(

@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
-  
+  AlertTriangle,
   CheckCircle2,
   FileText,
+  MinusCircle,
   Play,
   RotateCw,
   Search,
@@ -19,7 +20,19 @@ import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { errorMessage, useApiData } from '../../hooks/useApiData';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { containerState } from '../../lib/labels';
 import { formatBytesFr, formatNumberFr } from '../../lib/format';
+
+const TONE_TEXT = {
+  success: 'text-success',
+  warning: 'text-warning',
+  danger: 'text-danger',
+  muted: 'text-light-on-surface-variant dark:text-dark-on-surface-variant',
+} as const;
+
+const TONE_ICON = { success: CheckCircle2, warning: AlertTriangle, danger: XCircle, muted: MinusCircle } as const;
+
+const stateOf = (c: DockerContainerDto) => containerState(c.status, c.state, c.health, c.status_text ?? '');
 
 const ACTION_LABELS: Record<DockerContainerAction, string> = {
   start: 'démarré',
@@ -28,7 +41,7 @@ const ACTION_LABELS: Record<DockerContainerAction, string> = {
 };
 
 export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
-  const stacks = useApiData(api.getDockerStacks, []);
+  const stacks = useApiData(() => api.getDockerStacks(), []);
   const [filter, setFilter] = useState<'all' | 'running' | 'exited'>('all');
   const [query, setQuery] = useState('');
   const [pendingAction, setPendingAction] = useState<{
@@ -51,6 +64,7 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
   const runningCount = allContainers.filter((c) => c.status === 'running').length;
   const exitedCount = allContainers.length - runningCount;
   const containerCount = allContainers.length;
+  const failedCount = allContainers.filter((c) => stateOf(c).tone === 'danger').length;
 
   const filteredStacks = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -145,12 +159,12 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
                 {runningCount}
               </span>
               <span className="hidden sm:block font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                État running
+                CPU et mémoire mesurés en direct
               </span>
             </article>
             <article
               className={`p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border flex flex-col gap-gutter-xs ${
-                exitedCount > 0
+                failedCount > 0
                   ? 'border-danger/50'
                   : 'border-light-outline dark:border-dark-outline'
               }`}
@@ -160,7 +174,7 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
               </span>
               <span
                 className={`font-mono text-mono-lg tabular-nums ${
-                  exitedCount > 0
+                  failedCount > 0
                     ? 'text-danger'
                     : 'text-light-on-surface dark:text-dark-on-surface'
                 }`}
@@ -168,7 +182,7 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
                 {exitedCount}
               </span>
               <span className="hidden sm:block font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Arrêtés, en pause ou en erreur
+                {failedCount > 0 ? `${failedCount} en erreur` : 'Aucun en erreur'}
               </span>
             </article>
           </section>
@@ -227,7 +241,7 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
               </div>
             ) : (
               <div className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-                {filteredStacks.map((stack) => (
+                {filteredStacks.map((stack, index) => (
                   <div key={stack.name}>
                     <div className="px-gutter-md py-gutter-sm bg-light-surface-container-low dark:bg-dark-surface-container-low flex flex-wrap items-center justify-between gap-gutter-sm">
                       <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
@@ -243,20 +257,31 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
                       )}
                     </div>
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[820px] table-fixed text-left border-collapse">
-                        <thead>
+                      <table className="rtable rtable-flush w-full md:min-w-[820px] table-fixed text-left border-collapse">
+                        <colgroup>
+                          <col className="w-[26%]" />
+                          <col className="w-[20%]" />
+                          <col className="w-[9%]" />
+                          <col className="w-[17%]" />
+                          <col className="w-[14%]" />
+                          <col />
+                        </colgroup>
+                        {/* Mêmes colonnes pour toutes les stacks : un seul en-tête visible. */}
+                        <thead className={index > 0 ? 'sr-only' : undefined}>
                           <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
-                            <th className="w-[26%] px-gutter-md py-gutter-sm">Conteneur</th>
-                            <th className="w-[20%] px-gutter-md py-gutter-sm">État</th>
-                            <th className="w-[9%] px-gutter-md py-gutter-sm">CPU</th>
-                            <th className="w-[17%] px-gutter-md py-gutter-sm">Mémoire</th>
-                            <th className="w-[14%] px-gutter-md py-gutter-sm">Ports</th>
+                            <th className="px-gutter-md py-gutter-sm">Conteneur</th>
+                            <th className="px-gutter-md py-gutter-sm">État</th>
+                            <th className="px-gutter-md py-gutter-sm">CPU</th>
+                            <th className="px-gutter-md py-gutter-sm">Mémoire</th>
+                            <th className="px-gutter-md py-gutter-sm">Ports</th>
                             <th className="px-gutter-md py-gutter-sm text-right">Actions</th>
                           </tr>
                         </thead>
                         <tbody className="font-mono text-mono-sm divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
                           {stack.containers.map((c) => {
                             const isRunning = c.status === 'running';
+                            const state = stateOf(c);
+                            const StateIcon = TONE_ICON[state.tone];
                             const busy = actingId === c.id;
                             const disabled = busy || !c.allowed || !isAdmin;
                             const disabledHint = !isAdmin
@@ -270,12 +295,12 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
                               <tr
                                 key={c.id}
                                 className={`hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ${
-                                  !isRunning
+                                  state.tone === 'danger'
                                     ? 'bg-light-error-container/15 dark:bg-dark-error-container/15'
                                     : ''
                                 }`}
                               >
-                                <td className="px-gutter-md py-gutter-sm">
+                                <td data-label="Conteneur" className="px-gutter-md py-gutter-sm">
                                   <div className="flex flex-col">
                                     <span className="text-light-on-surface dark:text-dark-on-surface font-medium">
                                       {c.name}
@@ -285,45 +310,29 @@ export function DockerView({ isAdmin = true }: { isAdmin?: boolean }) {
                                     </span>
                                   </div>
                                 </td>
-                                <td className="px-gutter-md py-gutter-sm whitespace-nowrap">
-                                  <div className="flex flex-col">
+                                <td data-label="État" className="px-gutter-md py-gutter-sm whitespace-nowrap">
+                                  <div className="flex flex-col items-end md:items-start">
                                     <span
-                                      className={`inline-flex items-center gap-gutter-xs font-label text-label-sm ${
-                                        isRunning ? 'text-success' : 'text-danger'
-                                      }`}
+                                      className={`inline-flex items-center gap-gutter-xs font-label text-label-sm ${TONE_TEXT[state.tone]}`}
                                     >
-                                      {isRunning ? (
-                                        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                      ) : (
-                                        <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                                      )}
-                                      <span>{isRunning ? 'Actif' : 'Arrêté'}</span>
+                                      <StateIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                      <span>{state.label}</span>
                                     </span>
-                                    {c.health && (
-                                      <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                                        Santé : {c.health}
-                                      </span>
-                                    )}
-                                    {c.status_text && (
-                                      <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                                        {c.status_text}
-                                      </span>
-                                    )}
+                                    {state.detail && <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">{state.detail}</span>}
                                   </div>
                                 </td>
-                                <td className="px-gutter-md py-gutter-sm tabular-nums whitespace-nowrap">
-                                  {formatNumberFr(c.cpu_pct)} %
+                                <td data-label="CPU" className="px-gutter-md py-gutter-sm tabular-nums whitespace-nowrap">
+                                  {isRunning ? `${formatNumberFr(c.cpu_pct)} %` : '—'}
                                 </td>
-                                <td className="px-gutter-md py-gutter-sm tabular-nums whitespace-nowrap">
-                                  {formatBytesFr(c.mem_used_bytes)}
-                                  {c.mem_limit_bytes > 0
-                                    ? ` / ${formatBytesFr(c.mem_limit_bytes)}`
-                                    : ''}
+                                <td data-label="Mémoire" className="px-gutter-md py-gutter-sm tabular-nums whitespace-nowrap">
+                                  {isRunning
+                                    ? `${formatBytesFr(c.mem_used_bytes)} / ${formatBytesFr(c.mem_limit_bytes)}`
+                                    : '—'}
                                 </td>
-                                <td className="px-gutter-md py-gutter-sm text-light-on-surface-variant dark:text-dark-on-surface-variant break-words">
+                                <td data-label="Ports" className="px-gutter-md py-gutter-sm text-light-on-surface-variant dark:text-dark-on-surface-variant break-words">
                                   {c.ports.length > 0 ? c.ports.join(', ') : '—'}
                                 </td>
-                                <td className="px-gutter-md py-gutter-sm text-right whitespace-nowrap">
+                                <td data-label="Actions" className="px-gutter-md py-gutter-sm text-right whitespace-nowrap">
                                   <div className="inline-flex items-center gap-gutter-xs">
                                     {isAdmin && (
                                       <button

@@ -28,13 +28,24 @@ case "$ACTION" in
       echo "nom de stack invalide" >&2
       exit 64
     fi
-    compose_file="$STACKS_DIR/$stack/docker-compose.yml"
-    if [[ ! -f "$compose_file" ]]; then
-      echo "stack introuvable : $stack" >&2
-      exit 66
+    compose=(docker compose -p "$stack")
+    if [[ -f "$STACKS_DIR/$stack/docker-compose.yml" ]]; then
+      compose+=(-f "$STACKS_DIR/$stack/docker-compose.yml")
+    else
+      # Sinon : fichiers d'origine, notés par Compose sur les conteneurs de la stack.
+      container="$(docker ps -aq --filter "label=com.docker.compose.project=$stack" | head -n 1)"
+      [[ -n "$container" ]] || { echo "stack introuvable : $stack" >&2; exit 66; }
+      label() { docker inspect --format "{{index .Config.Labels \"com.docker.compose.project.$1\"}}" "$container"; }
+      compose+=(--project-directory "$(label working_dir)")
+      IFS=',' read -r -a files <<<"$(label config_files)"
+      for file in "${files[@]}"; do
+        [[ -f "$file" ]] || { echo "fichier Compose absent : $file" >&2; exit 66; }
+        compose+=(-f "$file")
+      done
     fi
-    docker compose -f "$compose_file" pull
-    docker compose -f "$compose_file" up -d --remove-orphans
+    # Les images construites sur place n'existent dans aucun registre : les ignorer.
+    "${compose[@]}" pull --ignore-buildable --ignore-pull-failures
+    "${compose[@]}" up -d
     echo "stack $stack mise à jour"
     ;;
   *)

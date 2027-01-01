@@ -72,7 +72,7 @@ export function UpdatesView() {
               </span>
               <span className="font-mono text-mono-lg tabular-nums">{summary.count}</span>
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {summary.status === 'ok' ? 'Statut : ok' : `Statut : ${summary.status}`}
+                {summary.status === 'ok' ? 'Liste APT lue sur le serveur' : 'Source APT indisponible'}
               </span>
             </article>
             <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
@@ -95,7 +95,7 @@ export function UpdatesView() {
                 {summary.reboot_required ? 'Requis' : 'Non requis'}
               </span>
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                /var/run/reboot-required
+                {summary.reboot_required ? 'À planifier dès que possible' : 'Aucun en attente'}
               </span>
             </article>
           </section>
@@ -104,7 +104,7 @@ export function UpdatesView() {
             <div className="flex items-center justify-between">
               <h2 className="font-title text-title-sm">Paquets en attente de mise à jour</h2>
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Source : apt-cache
+                Source : APT
               </span>
             </div>
 

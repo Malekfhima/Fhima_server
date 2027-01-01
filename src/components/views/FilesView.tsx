@@ -356,7 +356,7 @@ export function FilesView() {
         const saved = await api.uploadFiles(targetPath, action.files, action.paths);
         setFeedback({
           tone: 'success',
-          message: `${saved.length} fichier(s) envoyé(s)${action.folder ? ' (dossier)' : ''}.`,
+          message: `${saved.length} ${saved.length > 1 ? 'fichiers envoyés' : 'fichier envoyé'}${action.folder ? ' (dossier)' : ''}.`,
         });
       } else if (action.type === 'mkdir') {
         await api.createFolder(targetPath, action.name);
@@ -653,7 +653,7 @@ export function FilesView() {
                 <EmptyState message="Saisissez un nom pour rechercher." />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                  <table className="rtable rtable-flush w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low">
                         <th className="px-gutter-md py-gutter-sm font-label text-label-sm">Nom</th>
@@ -666,7 +666,7 @@ export function FilesView() {
                     <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
                       {searchResults.map((entry) => (
                         <tr key={entry.id}>
-                          <td className="px-gutter-md py-gutter-sm whitespace-nowrap font-mono text-mono-sm">
+                          <td data-label="Nom" className="px-gutter-md py-gutter-sm whitespace-nowrap font-mono text-mono-sm">
                             {entry.is_folder ? (
                               <button
                                 type="button"
@@ -686,16 +686,16 @@ export function FilesView() {
                               </span>
                             )}
                           </td>
-                          <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                          <td data-label="Dossier" className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
                             {entry.path}
                           </td>
-                          <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums whitespace-nowrap">
+                          <td data-label="Taille" className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums whitespace-nowrap">
                             {entry.is_folder ? '—' : entry.size_label}
                           </td>
-                          <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums whitespace-nowrap">
+                          <td data-label="Modifié" className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums whitespace-nowrap">
                             {formatDateTimeFr(entry.modified)}
                           </td>
-                          <td className="px-gutter-md py-gutter-sm text-right whitespace-nowrap">
+                          <td data-label="Actions" className="px-gutter-md py-gutter-sm text-right whitespace-nowrap">
                             {renderActions(entry)}
                           </td>
                         </tr>
@@ -712,7 +712,7 @@ export function FilesView() {
               <EmptyState message="Ce dossier est vide." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+                <table className="rtable rtable-flush w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low">
                       <th className="px-gutter-md py-gutter-sm font-label text-label-sm">Nom</th>
@@ -725,7 +725,7 @@ export function FilesView() {
                   <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
                     {listing.map((entry) => (
                       <tr key={entry.id} className="hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
-                        <td className="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <td data-label="Nom" className="px-gutter-md py-gutter-sm whitespace-nowrap">
                           {entry.is_folder ? (
                             <button
                               type="button"
@@ -749,16 +749,16 @@ export function FilesView() {
                             </div>
                           )}
                         </td>
-                        <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                        <td data-label="Taille" className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
                           {entry.is_folder ? '—' : entry.size_label}
                         </td>
-                        <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                        <td data-label="Droits" className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
                           {entry.permissions}
                         </td>
-                        <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                        <td data-label="Modifié" className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
                           {formatDateTimeFr(entry.modified)}
                         </td>
-                        <td className="px-gutter-md py-gutter-sm text-right whitespace-nowrap">
+                        <td data-label="Actions" className="px-gutter-md py-gutter-sm text-right whitespace-nowrap">
                           {renderActions(entry)}
                         </td>
                       </tr>

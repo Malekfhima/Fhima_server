@@ -493,7 +493,7 @@ export function Layout({
             {
               id: 'alerts' as RouteId,
               label:
-                activeAlertCount !== null ? `Alertes (${activeAlertCount})` : 'Alertes',
+                activeAlertCount ? `Alertes (${activeAlertCount})` : 'Alertes',
               icon: Bell,
             },
           ]

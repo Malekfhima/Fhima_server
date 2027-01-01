@@ -76,7 +76,7 @@ export function TasksView() {
                 <EmptyState message="Aucune tâche pour ce filtre." />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                  <table className="rtable w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
                         <th className="py-gutter-xs pr-gutter-md">Tâche</th>
@@ -89,12 +89,12 @@ export function TasksView() {
                     <tbody className="font-mono text-mono-sm divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
                       {visible.map((task) => (
                         <tr key={task.id}>
-                          <td className="py-gutter-sm pr-gutter-md break-words min-w-[220px] max-w-[420px]">{task.name}</td>
-                          <td className="py-gutter-sm pr-gutter-md whitespace-nowrap">{task.type}</td>
-                          <td className="py-gutter-sm pr-gutter-md whitespace-nowrap">
+                          <td data-label="Tâche" className="py-gutter-sm pr-gutter-md break-words md:min-w-[220px] md:max-w-[420px]">{task.name}</td>
+                          <td data-label="Type" className="py-gutter-sm pr-gutter-md whitespace-nowrap">{task.type}</td>
+                          <td data-label="Planification" className="py-gutter-sm pr-gutter-md whitespace-nowrap">
                             {task.schedule || '—'}
                           </td>
-                          <td className="py-gutter-sm pr-gutter-md whitespace-nowrap">
+                          <td data-label="Dernier résultat" className="py-gutter-sm pr-gutter-md whitespace-nowrap">
                             {task.last_result === 'success' ? (
                               <span className="inline-flex items-center gap-gutter-xs text-success font-label text-label-sm">
                                 <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -118,7 +118,7 @@ export function TasksView() {
                               </span>
                             )}
                           </td>
-                          <td className="py-gutter-sm tabular-nums whitespace-nowrap">
+                          <td data-label="Prochaine exécution" className="py-gutter-sm tabular-nums whitespace-nowrap">
                             {task.next_run && task.next_run !== '—' ? formatDateTimeFr(task.next_run) : '—'}
                           </td>
                         </tr>

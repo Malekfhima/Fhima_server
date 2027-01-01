@@ -59,8 +59,10 @@ export function SitesView() {
               <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Sites en ligne
               </span>
-              <span className="font-mono text-mono-lg tabular-nums text-success">
-                {unavailable ? 'Indisponible' : `${onlineSites.length} / ${list.length}`}
+              <span className={`font-mono text-mono-lg tabular-nums ${
+                  list.length === 0 || unavailable ? '' : offlineSites.length > 0 ? 'text-danger' : 'text-success'
+                }`}>
+                {unavailable || list.length === 0 ? '—' : `${onlineSites.length} / ${list.length}`}
               </span>
             </article>
             <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
@@ -68,7 +70,7 @@ export function SitesView() {
                 Temps de réponse moyen
               </span>
               <span className="font-mono text-mono-lg tabular-nums">
-                {avgLatency !== null ? `${formatNumberFr(avgLatency)} ms` : 'Indisponible'}
+                {avgLatency !== null ? `${formatNumberFr(avgLatency)} ms` : '—'}
               </span>
             </article>
             <article className="p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
@@ -76,7 +78,7 @@ export function SitesView() {
                 Prochaine expiration TLS
               </span>
               <span className="font-mono text-mono-lg tabular-nums">
-                {minTls !== null ? `${minTls} jours` : 'Indisponible'}
+                {minTls !== null ? `${minTls} jours` : '—'}
               </span>
             </article>
           </section>
@@ -98,7 +100,7 @@ export function SitesView() {
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+                <table className="rtable w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
                       <th className="py-gutter-xs pr-gutter-md">Domaine</th>
@@ -112,14 +114,14 @@ export function SitesView() {
                       const muted = site.status === 'unavailable' || site.status === 'unconfigured';
                       return (
                         <tr key={site.id}>
-                          <td
+                          <td data-label="Domaine"
                             className={`py-gutter-sm pr-gutter-md whitespace-nowrap ${
                               muted ? 'text-light-on-surface-variant dark:text-dark-on-surface-variant' : ''
                             }`}
                           >
                             {site.domain}
                           </td>
-                          <td className="py-gutter-sm pr-gutter-md whitespace-nowrap">
+                          <td data-label="Disponibilité" className="py-gutter-sm pr-gutter-md whitespace-nowrap">
                             {site.status === 'online' ? (
                               <span className="inline-flex items-center gap-gutter-xs text-success font-label text-label-sm">
                                 <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -137,10 +139,10 @@ export function SitesView() {
                               </span>
                             )}
                           </td>
-                          <td className="py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap">
+                          <td data-label="Temps de réponse" className="py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap">
                             {site.latency_ms !== null ? `${formatNumberFr(site.latency_ms)} ms` : 'Indisponible'}
                           </td>
-                          <td className="py-gutter-sm tabular-nums whitespace-nowrap">
+                          <td data-label="Certificat TLS" className="py-gutter-sm tabular-nums whitespace-nowrap">
                             {site.tls_label || 'Indisponible'}
                           </td>
                         </tr>

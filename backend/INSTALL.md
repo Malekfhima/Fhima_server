@@ -105,7 +105,7 @@ visudo -cf /etc/sudoers.d/sentinel
 
 Adapter `/etc/sudoers.d/sentinel` aux stacks autorisées (`ALLOWED_STACKS`) et aux
 dépôts de sauvegarde (`BACKUP_REPOS`) : une ligne exacte par argument, aucun joker.
-Chaque stack doit être dans `/opt/sentinel/stacks/<nom>/docker-compose.yml`.
+Chaque stack est lue dans `/opt/sentinel/stacks/<nom>/docker-compose.yml` ; à défaut, le fichier Compose avec lequel elle a été démarrée est utilisé.
 
 Configurer les sauvegardes restic (source `/home/fhima`) :
 

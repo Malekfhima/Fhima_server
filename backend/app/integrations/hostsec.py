@@ -126,6 +126,8 @@ def ufw_status() -> dict | None:
             status = stripped.split(":", 1)[1].strip().lower()
         elif stripped.startswith("Default:"):
             default = stripped.split(":", 1)[1].strip()
-        elif stripped and not stripped.startswith(("To ", "To\t", "--")):
+        elif stripped and not stripped.startswith(
+            ("To ", "To\t", "--", "Logging:", "New profiles:")
+        ):
             rules.append(stripped)
     return {"status": status, "default": default, "rules_count": len(rules)}

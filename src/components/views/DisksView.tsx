@@ -137,7 +137,7 @@ export function DisksView() {
               <EmptyState message="Aucune partition configurée ou retournée par l’API." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+                <table className="rtable w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
                       <th className="py-gutter-xs pr-gutter-md">Point de montage</th>
@@ -156,7 +156,7 @@ export function DisksView() {
                           key={p.mount}
                           className={isAlert ? 'bg-light-warning-container/20 dark:bg-dark-warning-container/20' : ''}
                         >
-                          <td className="py-gutter-sm pr-gutter-md whitespace-nowrap">
+                          <td data-label="Point de montage" className="py-gutter-sm pr-gutter-md whitespace-nowrap">
                             {p.mount}
                             {p.device ? (
                               <span className="block text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -164,7 +164,7 @@ export function DisksView() {
                               </span>
                             ) : null}
                           </td>
-                          <td
+                          <td data-label="Occupation"
                             className={`py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap ${
                               isAlert ? 'text-warning' : ''
                             }`}
@@ -172,11 +172,22 @@ export function DisksView() {
                             {hasUsage && p.used_pct !== null
                               ? `${formatNumberFr(p.used_pct)} % (${p.display_used} / ${p.display_total})`
                               : 'Indisponible'}
+                            {hasUsage && p.used_pct !== null && (
+                              <span
+                                className="hidden md:block mt-1.5 w-56 h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden"
+                                aria-hidden="true"
+                              >
+                                <span
+                                  className={`block h-full rounded-full ${isAlert ? 'bg-warning' : 'bg-success'}`}
+                                  style={{ width: `${Math.min(100, p.used_pct)}%` }}
+                                />
+                              </span>
+                            )}
                           </td>
-                          <td className="py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap">
-                            {p.trend_7d || 'Indisponible'}
+                          <td data-label="Tendance (7 j)" className="py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap">
+                            {p.trend_7d ? p.trend_7d.replace('.', ',') : 'Indisponible'}
                           </td>
-                          <td
+                          <td data-label="État"
                             className={`py-gutter-sm whitespace-nowrap ${
                               isAlert
                                 ? 'text-warning font-medium'

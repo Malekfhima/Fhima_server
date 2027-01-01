@@ -125,7 +125,8 @@ def _runner(job_id: str, worker: WorkerFn) -> None:
         job.progress = 100
         job.ended_at = utcnow()
         job.result_json = result or {}
-        if job.message in ("", "Démarrage…"):
+        # « … » : message d'étape, devenu faux une fois la tâche finie.
+        if not job.message or job.message.endswith("…"):
             job.message = "Terminé"
         db.commit()
     except Exception:

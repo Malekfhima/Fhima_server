@@ -113,6 +113,8 @@ def list_repos(db: DbSession = Depends(get_db)) -> dict:
             last_run = last.ts
         elif failure_is_latest and last.status != "success":
             status, label = "stale-test", "Dernière sauvegarde en échec"
+            if "non configuré" in (last.message or ""):
+                label = "Non configuré sur le serveur"
             detail = last.message or "La dernière exécution a échoué."
             last_run = last.ts
         elif last_success is None:

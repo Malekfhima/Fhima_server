@@ -60,7 +60,7 @@ Si `/api` était déjà publié vers le port 8000, cette règle peut rester.
 - Sauvegardes : restic, `/etc/sentinel/backup.d/fhima.conf` et le mot de passe
   (`backend/INSTALL.md`, section 5). Le timer quotidien utilise aussi
   `/opt/sentinel/scripts` sur l'hôte.
-- Stacks : `/opt/sentinel/stacks/<nom>/docker-compose.yml`.
+- Stacks : `/opt/sentinel/stacks/<nom>/docker-compose.yml` ; à défaut, le fichier Compose avec lequel la stack a été démarrée.
 - Terminal web : `sudo bash backend/deploy/install-terminal.sh`.
 
 ## Au quotidien

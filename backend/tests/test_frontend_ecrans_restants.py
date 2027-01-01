@@ -176,7 +176,7 @@ def test_sauvegardes_et_maintenance_actions_confirmees() -> None:
         "LoadingState",
         "ErrorState",
         "EmptyState",
-        "Indisponible",
+        "stack.updatable",
     ):
         assert needle in maintenance, f"MaintenanceView : élément manquant {needle}"
 

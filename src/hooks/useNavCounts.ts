@@ -39,7 +39,7 @@ export function useNavCounts(enabled: boolean): NavCounts & { refresh: () => voi
       const [alertsRes, updatesRes, stacksRes, servicesRes] = await Promise.allSettled([
         api.getAlerts(),
         api.getUpdates(),
-        api.getDockerStacks(),
+        api.getDockerStacks(false),
         api.getServices(),
       ]);
       if (cancelled) return;

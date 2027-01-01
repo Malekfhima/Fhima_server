@@ -133,10 +133,10 @@ export function ServicesView({ isAdmin = true }: { isAdmin?: boolean }) {
 
                 <div className="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
                   <div className="flex flex-wrap items-center gap-gutter-md font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    <span>Uptime : {svc.uptime}</span>
+                    <span>En marche : {svc.uptime}</span>
                     <span>RAM : {svc.memory}</span>
                     <span>
-                      {svc.sub_state || svc.active_state} · {svc.enabled ? 'activé' : 'désactivé'}
+                      {svc.enabled ? 'Démarre avec le serveur' : 'Démarrage manuel'}
                     </span>
                   </div>
 

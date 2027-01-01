@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
+  ChevronRight,
   DownloadCloud,
   Globe,
   HardDrive,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { MetricsSnapshot } from '../../api/types';
 import { PageHeader } from '../PageHeader';
+import { Sparkline } from '../Sparkline';
 import { HistoryCharts } from './HistoryCharts';
 import { OverviewSummary } from '../../hooks/useOverviewSummary';
 import { LivePoint, StreamStatus } from '../../hooks/useMetricsStream';
@@ -61,6 +63,7 @@ function Card({
   tone = 'success',
   statusLabel,
   icon,
+  trend,
 }: {
   title: string;
   value: string;
@@ -69,9 +72,10 @@ function Card({
   tone?: Tone;
   statusLabel?: string;
   icon?: React.ReactNode;
+  trend?: React.ReactNode;
 }) {
   return (
-    <article className="h-full flex flex-col justify-between gap-gutter-xs lg:gap-gutter-sm p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
+    <article className="h-full flex flex-col gap-gutter-xs lg:gap-gutter-sm p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
       <header className="flex items-center justify-between gap-gutter-xs">
         <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
           {title}
@@ -95,8 +99,9 @@ function Card({
           {sub}
         </span>
       </div>
+      {trend && <div className="mt-auto pt-gutter-xs">{trend}</div>}
       {pct !== undefined && (
-        <div className="hidden lg:block w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+        <div className="mt-auto w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
           <div
             className={`h-full rounded-full ${toneBar(tone)}`}
             style={{ width: `${Math.min(100, Math.max(0, pct)).toFixed(1)}%` }}
@@ -201,6 +206,42 @@ export function OverviewView({
   const latencies = sitesItems.map((s) => s.latency_ms).filter((v): v is number => v !== null);
   const avgLatency = latencies.length > 0 ? latencies.reduce((a, b) => a + b, 0) / latencies.length : null;
 
+  const attention: { key: string; title: string; detail: string; route: RouteId; critical?: boolean }[] =
+    activeAlerts.map((alert) => ({
+      key: alert.id,
+      title: alert.title,
+      detail: alert.description,
+      route: 'alerts' as const,
+      critical: alert.severity === 'error',
+    }));
+  // L'alerte de sauvegarde couvre déjà ce cas quand elle est active.
+  if (lastBackup?.status === 'failed' && !activeAlerts.some((a) => a.code?.startsWith('backup'))) {
+    attention.push({
+      key: 'backup',
+      title: lastBackup.message?.includes('non configuré')
+        ? `Sauvegarde non configurée (${lastBackup.target})`
+        : `Dernière sauvegarde échouée (${lastBackup.target})`,
+      detail: lastBackup.message || formatDateTimeFr(lastBackup.date),
+      route: 'backups',
+    });
+  }
+  if (updates?.status === 'ok' && updates.security_count > 0) {
+    attention.push({
+      key: 'security-updates',
+      title: `${updates.security_count} correctif${updates.security_count > 1 ? 's' : ''} de sécurité à installer`,
+      detail: 'Voir la liste des paquets concernés.',
+      route: 'updates',
+    });
+  }
+  if (updates?.reboot_required) {
+    attention.push({
+      key: 'reboot',
+      title: 'Redémarrage du serveur requis',
+      detail: 'Une mise à jour installée attend un redémarrage.',
+      route: 'updates',
+    });
+  }
+
   return (
     <>
       {/* Titre + état du flux */}
@@ -220,39 +261,51 @@ export function OverviewView({
         </div>
       )}
 
-      {/* Alertes actives : un seul panneau, détail dans l'écran Alertes */}
-      {activeAlerts.length > 0 && (
+      {/* Tout ce qui demande une action, au même endroit */}
+      {attention.length > 0 ? (
         <section
-          aria-label="Alertes actives"
-          className="rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline"
+          aria-label="Points à vérifier"
+          className="rounded bg-light-surface-container dark:bg-dark-surface-container border border-warning/50 overflow-hidden"
         >
-          <header className="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm border-b border-light-outline dark:border-dark-outline">
-            <h2 className="font-title text-title-sm">Alertes actives ({activeAlerts.length})</h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('alerts')}
-              className="font-label text-label-md text-light-primary dark:text-dark-primary hover:underline"
-            >
-              Tout voir
-            </button>
-          </header>
+          <h2 className="px-gutter-md py-gutter-sm font-title text-title-sm border-b border-light-outline dark:border-dark-outline">
+            Points à vérifier ({attention.length})
+          </h2>
           <ul className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-            {activeAlerts.slice(0, 3).map((alert) => (
-              <li key={alert.id} className="flex items-start gap-gutter-sm px-gutter-md py-gutter-sm">
-                <AlertTriangle
-                  className={`w-4 h-4 mt-0.5 shrink-0 ${alert.severity === 'error' ? 'text-danger' : 'text-warning'}`}
-                  aria-label={alert.severity === 'error' ? 'Critique' : 'Avertissement'}
-                />
-                <div className="flex flex-col min-w-0">
-                  <span className="font-title text-title-sm">{alert.title}</span>
-                  <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {alert.description}
+            {attention.map((item) => (
+              <li key={item.key}>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(item.route)}
+                  className="w-full flex items-start gap-gutter-sm px-gutter-md py-gutter-sm text-left hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change"
+                >
+                  <AlertTriangle
+                    className={`w-4 h-4 mt-0.5 shrink-0 ${item.critical ? 'text-danger' : 'text-warning'}`}
+                    aria-label={item.critical ? 'Critique' : 'Avertissement'}
+                  />
+                  <span className="flex flex-col min-w-0 flex-1">
+                    <span className="font-title text-title-sm">{item.title}</span>
+                    <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant break-words">
+                      {item.detail}
+                    </span>
                   </span>
-                </div>
+                  <ChevronRight
+                    className="w-4 h-4 mt-0.5 shrink-0 text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                    aria-hidden="true"
+                  />
+                </button>
               </li>
             ))}
           </ul>
         </section>
+      ) : (
+        summary.alerts !== null &&
+        updates !== null &&
+        !summary.error && (
+          <p className="flex items-center gap-gutter-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-success" aria-hidden="true" />
+            Aucun point à vérifier.
+          </p>
+        )
       )}
 
       {/* Débit réseau du serveur en direct */}
@@ -263,16 +316,18 @@ export function OverviewView({
         <Card
           title="Download"
           value={`${formatBytesFr(rxBps)}/s`}
-          sub={`Reçu par le serveur · pic récent ${formatBytesFr(peakRx)}/s`}
+          sub={`Reçu · pic récent ${formatBytesFr(peakRx)}/s`}
+          trend={<Sparkline values={points.map((p) => p.rx_bps)} className="text-chart-1-light dark:text-chart-1-dark" />}
           tone="success"
-          icon={<ArrowDown className="w-4 h-4" aria-hidden="true" />}
+          icon={<ArrowDown className="w-4 h-4 text-chart-1-light dark:text-chart-1-dark" aria-hidden="true" />}
         />
         <Card
           title="Upload"
           value={`${formatBytesFr(txBps)}/s`}
-          sub={`Envoyé par le serveur · pic récent ${formatBytesFr(peakTx)}/s`}
+          sub={`Envoyé · pic récent ${formatBytesFr(peakTx)}/s`}
+          trend={<Sparkline values={points.map((p) => p.tx_bps)} className="text-chart-2-light dark:text-chart-2-dark" />}
           tone="success"
-          icon={<ArrowUp className="w-4 h-4 text-accent" aria-hidden="true" />}
+          icon={<ArrowUp className="w-4 h-4 text-chart-2-light dark:text-chart-2-dark" aria-hidden="true" />}
         />
       </section>
 
@@ -340,7 +395,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('backups')}
-          className="h-full text-left flex flex-col justify-between gap-gutter-xs p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline hover:border-accent/60 transition-colors duration-state-change"
+          className="h-full text-left flex flex-col gap-gutter-xs p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline hover:border-accent/60 transition-colors duration-state-change"
         >
           <header className="w-full flex items-center justify-between gap-gutter-xs">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -372,7 +427,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('updates')}
-          className={`h-full text-left flex flex-col justify-between gap-gutter-xs p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border transition-colors duration-state-change ${
+          className={`h-full text-left flex flex-col gap-gutter-xs p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border transition-colors duration-state-change ${
             updates && updates.count > 0
               ? 'border-warning/50 hover:border-warning'
               : 'border-light-outline dark:border-dark-outline hover:border-accent/60'
@@ -384,7 +439,11 @@ export function OverviewView({
             </span>
             <span
               className={`inline-flex items-center gap-gutter-xs shrink-0 ${
-                updates && updates.count > 0 ? 'text-warning' : 'text-success'
+                updates === null || updates.status !== 'ok'
+                  ? 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                  : updates.count > 0
+                    ? 'text-warning'
+                    : 'text-success'
               }`}
             >
               <DownloadCloud className="w-3.5 h-3.5" aria-hidden="true" />
@@ -425,7 +484,7 @@ export function OverviewView({
           </div>
         </button>
 
-        <div className="h-full flex flex-col justify-between gap-gutter-xs p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
+        <div className="h-full flex flex-col gap-gutter-xs p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
           <header className="w-full flex items-center justify-between gap-gutter-xs">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Partitions supervisées
@@ -455,7 +514,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('sites')}
-          className="h-full text-left flex flex-col justify-between gap-gutter-xs p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline hover:border-accent/60 transition-colors duration-state-change"
+          className="h-full text-left flex flex-col gap-gutter-xs p-gutter-sm lg:p-gutter-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline hover:border-accent/60 transition-colors duration-state-change"
         >
           <header className="w-full flex items-center justify-between gap-gutter-xs">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -463,7 +522,7 @@ export function OverviewView({
             </span>
             <span
               className={`inline-flex items-center gap-gutter-xs shrink-0 ${
-                sites === null
+                sites === null || (sites.status === 'ok' && sitesItems.length === 0)
                   ? 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                   : sites.status !== 'ok'
                     ? 'text-warning'

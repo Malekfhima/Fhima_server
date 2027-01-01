@@ -268,7 +268,7 @@ export function BackupsView({ isAdmin = true }: { isAdmin?: boolean }) {
             <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
               <h2 className="font-title text-title-sm">Dépôts configurés</h2>
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {repos.length} dépôt(s)
+                {repos.length} dépôt{repos.length > 1 ? 's' : ''}
               </span>
             </div>
             {repos.length === 0 ? (
@@ -335,7 +335,7 @@ export function BackupsView({ isAdmin = true }: { isAdmin?: boolean }) {
               <EmptyState message="Aucune sauvegarde enregistrée." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+                <table className="rtable w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
                       <th className="py-gutter-xs pr-gutter-md">Date</th>
@@ -348,17 +348,17 @@ export function BackupsView({ isAdmin = true }: { isAdmin?: boolean }) {
                   <tbody className="font-mono text-mono-sm divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
                     {runs.map((run) => (
                       <tr key={run.id}>
-                        <td className="py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap">
+                        <td data-label="Date" className="py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap">
                           {formatDateTimeFr(run.date)}
                         </td>
-                        <td className="py-gutter-sm pr-gutter-md whitespace-nowrap">{run.target}</td>
-                        <td className="py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap">
+                        <td data-label="Cible" className="py-gutter-sm pr-gutter-md whitespace-nowrap">{run.target}</td>
+                        <td data-label="Taille" className="py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap">
                           {run.size_label || '—'}
                         </td>
-                        <td className="py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap">
+                        <td data-label="Durée" className="py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap">
                           {run.duration || '—'}
                         </td>
-                        <td className="py-gutter-sm whitespace-nowrap">
+                        <td data-label="Statut" className="py-gutter-sm whitespace-nowrap">
                           {run.status === 'success' ? (
                             <span className="inline-flex items-center gap-gutter-xs text-success font-label text-label-sm">
                               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />

@@ -9,6 +9,7 @@ import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { errorMessage, useApiData } from '../../hooks/useApiData';
 import { formatDateTimeFr } from '../../lib/format';
+import { actionLabel } from '../../lib/labels';
 
 type PendingAction =
   | { type: 'docker'; scope: 'images' | 'cache' | 'all' }
@@ -33,7 +34,7 @@ function jobStatusLabel(status: string): string {
 
 export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
   const jobs = useApiData(() => api.getJobs(20), []);
-  const stacks = useApiData(() => api.getDockerStacks(), []);
+  const stacks = useApiData(() => api.getDockerStacks(false), []);
   const [pending, setPending] = useState<PendingAction>(null);
   const [dockerScope, setDockerScope] = useState<'images' | 'cache' | 'all'>('all');
   const [submitting, setSubmitting] = useState(false);
@@ -41,7 +42,7 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
 
   const jobList = jobs.data ?? [];
   const activeJob = jobList.find((j) => j.status === 'queued' || j.status === 'running') ?? null;
-  const stackList = stacks.data?.data ?? [];
+  const stackList = (stacks.data?.data ?? []).filter((stack) => stack.updatable);
 
   useEffect(() => {
     if (!activeJob) {
@@ -69,7 +70,7 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
         message:
           job.status === 'failed'
             ? `Échec : ${job.message}`
-            : `Tâche lancée (${jobStatusLabel(job.status)}) : ${job.type} ${job.target}.`,
+            : `Tâche lancée (${jobStatusLabel(job.status)}) : ${actionLabel(job.type)} · ${job.target}.`,
       });
       jobs.reload();
     } catch (err: unknown) {
@@ -110,7 +111,7 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
         ? 'Conséquence : vide le cache des paquets APT. L’action est inscrite au journal d’audit.'
         : pending?.type === 'journal'
           ? 'Conséquence : réduit la taille du journal systemd. L’action est inscrite au journal d’audit.'
-          : 'Conséquence : télécharge les nouvelles images et recrée les conteneurs de la stack. Un court arrêt de service est possible. L’action est inscrite au journal d’audit.';
+          : 'Conséquence : télécharge les nouvelles images publiées et recrée les conteneurs concernés. Les images construites sur le serveur ne sont pas reconstruites. Un court arrêt de service est possible. L’action est inscrite au journal d’audit.';
 
   return (
     <>
@@ -135,7 +136,7 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
               <HardDrive className="w-4 h-4 text-warning shrink-0" aria-hidden="true" />
             </div>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Supprime les images inutilisées et le cache de construction. Taille récupérable : Indisponible.
+              Supprime les images inutilisées et le cache de construction.
             </p>
             <div className="flex flex-col gap-gutter-xs">
               <label htmlFor="docker-scope" className="font-label text-label-sm">
@@ -172,7 +173,7 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
               <Wrench className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
             </div>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Vide le cache des paquets téléchargés. Taille : Indisponible.
+              Vide le cache des paquets téléchargés.
             </p>
           </div>
           <button
@@ -194,7 +195,7 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
               <ScrollText className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
             </div>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Supprime les plus anciennes entrées. Taille : Indisponible. La rotation vise 250 Mo (variable SENTINEL_JOURNAL_MAX_SIZE).
+              Supprime les plus anciennes entrées. Le journal est réduit à 250 Mo par défaut.
             </p>
           </div>
           <button
@@ -217,13 +218,13 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
         ) : stacks.error ? (
           <ErrorState message={stacks.error} onRetry={stacks.reload} />
         ) : stackList.length === 0 ? (
-          <EmptyState message="Aucune stack autorisée (variable ALLOWED_STACKS)." />
+          <EmptyState message="Aucune stack Compose à mettre à jour (variable ALLOWED_STACKS)." />
         ) : (
           <div className="flex flex-col divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
             {stackList.map((stack) => (
               <div key={stack.name} className="py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
                 <span className="font-mono text-mono-sm">
-                  {stack.name} · {stack.containers.length} conteneur(s)
+                  {stack.name} · {stack.containers.length} conteneur{stack.containers.length > 1 ? 's' : ''}
                 </span>
                 <button
                   type="button"
@@ -259,7 +260,7 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
           <EmptyState message="Aucune tâche de maintenance récente." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="rtable w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
                   <th className="py-gutter-xs pr-gutter-md">Créée</th>
@@ -272,15 +273,16 @@ export function MaintenanceView({ isAdmin = true }: { isAdmin?: boolean }) {
               <tbody className="font-mono text-mono-sm divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
                 {jobList.map((job) => (
                   <tr key={job.id}>
-                    <td className="py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap">
+                    <td data-label="Créée" className="py-gutter-sm pr-gutter-md tabular-nums whitespace-nowrap">
                       {formatDateTimeFr(job.created_at)}
                     </td>
-                    <td className="py-gutter-sm pr-gutter-md whitespace-nowrap">{job.type}</td>
-                    <td className="py-gutter-sm pr-gutter-md whitespace-nowrap">{job.target}</td>
-                    <td className={`py-gutter-sm pr-gutter-md whitespace-nowrap ${jobTone(job.status)}`}>
-                      {jobStatusLabel(job.status)} · {job.progress} %
+                    <td data-label="Type" className="py-gutter-sm pr-gutter-md whitespace-nowrap">{actionLabel(job.type)}</td>
+                    <td data-label="Cible" className="py-gutter-sm pr-gutter-md whitespace-nowrap">{job.target}</td>
+                    <td data-label="Statut" className={`py-gutter-sm pr-gutter-md whitespace-nowrap ${jobTone(job.status)}`}>
+                      {jobStatusLabel(job.status)}
+                      {job.status === 'running' ? ` · ${job.progress} %` : ''}
                     </td>
-                    <td className="py-gutter-sm break-words">{job.message || '—'}</td>
+                    <td data-label="Message" className="py-gutter-sm break-words">{job.message || '—'}</td>
                   </tr>
                 ))}
               </tbody>

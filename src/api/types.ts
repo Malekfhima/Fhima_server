@@ -121,6 +121,8 @@ export interface DockerContainerDto {
 export interface DockerStackDto {
   name: string;
   allowed: boolean;
+  /** Mise à jour possible depuis l'écran Maintenance. */
+  updatable: boolean;
   containers: DockerContainerDto[];
 }
 

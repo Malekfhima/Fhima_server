@@ -17,6 +17,8 @@ dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh prune
 dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh stack-update immich
 dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh stack-update traefik
 dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh stack-update nextcloud
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh stack-update eduhub
+dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/docker-maintenance.sh stack-update portfolio
 
 # Sauvegardes restic et test de restauration (une ligne exacte par dépôt)
 dashboard ALL=(root) NOPASSWD: /opt/sentinel/scripts/backup-run.sh fhima

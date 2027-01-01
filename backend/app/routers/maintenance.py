@@ -40,7 +40,7 @@ def _make_script_worker(script: str, args: list[str], fail_message: str, timeout
                 502,
                 "SOURCE_UNAVAILABLE",
                 fail_message,
-                {"exit_code": proc.returncode},
+                {"exit_code": proc.returncode, "output": (proc.stderr or proc.stdout or "")[-1000:]},
             )
         progress(95, "Finalisation…")
         return {"exit_code": proc.returncode, "output": (proc.stdout or "")[-4000:]}
@@ -88,7 +88,7 @@ def _make_backup_worker(repo: str):
                 if proc.returncode == 66
                 else f"Code retour {proc.returncode}"
             )
-            if output:
+            if output and proc.returncode != 66:
                 run.message = f"{run.message} : {output[-500:]}"
             db.commit()
             raise AppError(
@@ -228,8 +228,7 @@ def stack_update(
     db: DbSession = Depends(get_db),
 ) -> dict:
     try:
-        allowed = get_settings().allowed_stacks_list
-        if stack not in allowed:
+        if stack not in get_settings().updatable_stacks_list:
             raise AppError(404, "NOT_FOUND", "Stack inconnue ou non autorisée.")
         _require_confirm(payload.confirm, "Confirmation requise pour mettre à jour cette stack.")
         job = start_job(

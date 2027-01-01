@@ -1,6 +1,8 @@
 """Docker : piles Compose, conteneurs, actions start/stop/restart, journaux."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session as DbSession
 
@@ -18,6 +20,7 @@ router = APIRouter(prefix="/docker", tags=["docker"], dependencies=[Depends(requ
 # Nom affiché pour les conteneurs lancés hors Compose ; à mettre dans
 # ALLOWED_STACKS pour autoriser leurs actions.
 NO_STACK = "sans-stack"
+_NO_STATS = {"cpu_pct": 0.0, "mem_used_bytes": 0, "mem_limit_bytes": 0}
 
 
 def _allowed_stacks() -> list[str]:
@@ -59,7 +62,8 @@ def _format_ports(ports: list[dict]) -> list[str]:
                 formatted.append(f"{public}->{private}/{proto}")
         elif private:
             formatted.append(f"{private}/{proto}")
-    return formatted
+    # Docker publie une ligne en IPv4 et une en IPv6 : n'en garder qu'une.
+    return list(dict.fromkeys(formatted))
 
 
 def _health_from_status(status: str) -> str | None:
@@ -83,18 +87,30 @@ def _map_state(state: str) -> str:
     return "exited"
 
 
+def _stats(container: dict) -> dict:
+    if container.get("State") != "running":
+        return _NO_STATS
+    try:
+        return docker_proxy.container_stats(str(container.get("Id", ""))[:12])
+    except AppError:
+        return _NO_STATS
+
+
 @router.get("/stacks")
-def list_stacks() -> dict:
+def list_stacks(stats: bool = True) -> dict:
+    """Piles et conteneurs. `stats=false` : réponse immédiate, sans CPU ni mémoire."""
     containers = docker_proxy.list_containers()
+    if stats and containers:
+        # Docker met 1 à 2 s par conteneur pour mesurer le CPU : interroger en parallèle.
+        with ThreadPoolExecutor(max_workers=min(16, len(containers))) as pool:
+            measured = list(pool.map(_stats, containers))
+    else:
+        measured = [_NO_STATS] * len(containers)
     groups: dict[str, list[dict]] = {}
-    for container in containers:
+    for container, usage in zip(containers, measured, strict=True):
         cid = str(container.get("Id", ""))
         stack = _stack_of(container) or NO_STACK
         short_id = cid[:12]
-        try:
-            stats = docker_proxy.container_stats(short_id)
-        except AppError:
-            stats = {"cpu_pct": 0.0, "mem_used_bytes": 0, "mem_limit_bytes": 0}
         state = str(container.get("State", ""))
         item = {
             "id": short_id,
@@ -106,9 +122,9 @@ def list_stacks() -> dict:
             "status_text": container.get("Status", ""),
             "health": _health_from_status(str(container.get("Status", ""))),
             "ports": _format_ports(container.get("Ports") or []),
-            "cpu_pct": stats["cpu_pct"],
-            "mem_used_bytes": stats["mem_used_bytes"],
-            "mem_limit_bytes": stats["mem_limit_bytes"],
+            "cpu_pct": usage["cpu_pct"],
+            "mem_used_bytes": usage["mem_used_bytes"],
+            "mem_limit_bytes": usage["mem_limit_bytes"],
             "allowed": stack in _allowed_stacks(),
         }
         groups.setdefault(stack, []).append(item)
@@ -117,6 +133,7 @@ def list_stacks() -> dict:
         {
             "name": name,
             "allowed": name in _allowed_stacks(),
+            "updatable": name in get_settings().updatable_stacks_list,
             "containers": sorted(items, key=lambda c: c["name"]),
         }
         for name, items in sorted(groups.items())

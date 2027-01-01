@@ -90,6 +90,8 @@ function renderParamInput(
   );
 }
 
+const PARAM_LABELS: Record<string, string> = { service: 'Service', lines: 'Nombre de lignes' };
+
 export function CommandsView({ onNavigate }: CommandsViewProps) {
   const catalog = useApiData(() => api.getCommands(), []);
   const history = useApiData(() => api.getCommandHistory(50), []);
@@ -193,7 +195,7 @@ export function CommandsView({ onNavigate }: CommandsViewProps) {
                 Configurer et exécuter
               </h2>
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {catalog.data ? `${commands.length} commandes` : 'GET /api/v1/commands'}
+                {selected?.id ?? ''}
               </span>
             </header>
 
@@ -233,7 +235,7 @@ export function CommandsView({ onNavigate }: CommandsViewProps) {
                     {selected.params.map((param) => (
                       <div key={param.name} className="flex flex-col gap-gutter-xs">
                         <label htmlFor={`param-${param.name}`} className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                          {param.name}
+                          {PARAM_LABELS[param.name] ?? param.name}
                           {param.required ? ' *' : ''}
                         </label>
                         {renderParamInput(param, values[param.name] ?? '', (next) =>
@@ -346,7 +348,7 @@ export function CommandsView({ onNavigate }: CommandsViewProps) {
             <EmptyState message="Aucune commande exécutée pour le moment." />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="rtable rtable-flush w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low">
                     <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Horodatage</th>
@@ -362,16 +364,16 @@ export function CommandsView({ onNavigate }: CommandsViewProps) {
                       onClick={() => setLatestOutput(row)}
                       className="hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high cursor-pointer transition-colors duration-state-change"
                     >
-                      <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                      <td data-label="Horodatage" className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
                         {formatDateTimeFr(row.timestamp)}
                       </td>
-                      <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">
+                      <td data-label="Commande & paramètres" className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">
                         {row.command_line}
                       </td>
-                      <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                      <td data-label="Utilisateur" className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
                         {row.user}
                       </td>
-                      <td className="px-gutter-md py-gutter-sm whitespace-nowrap">
+                      <td data-label="Résultat" className="px-gutter-md py-gutter-sm whitespace-nowrap">
                         {row.exit_code === 0 ? (
                           <span className="inline-flex items-center gap-gutter-xs text-success font-label text-label-sm">
                             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />

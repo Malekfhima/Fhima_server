@@ -3,7 +3,7 @@ import { api } from '../../api/client';
 import { MetricsHistoryPoint, MetricsHistoryRange } from '../../api/types';
 import { LivePoint } from '../../hooks/useMetricsStream';
 import { useApiData } from '../../hooks/useApiData';
-import { bpsToMbPerS, formatClockFr, formatDateTimeFr, formatNumberFr } from '../../lib/format';
+import { formatClockFr, formatDateTimeFr, formatNumberFr } from '../../lib/format';
 import { ErrorState, LoadingState } from '../ResourceState';
 
 type RangeSelection = 'direct' | MetricsHistoryRange;
@@ -396,8 +396,12 @@ export function HistoryCharts({ livePoints }: { livePoints: LivePoint[] }) {
 
   const cpu = useMemo(() => toSeriesPoints(data?.cpu ?? []), [data]);
   const ram = useMemo(() => toSeriesPoints(data?.ram ?? []), [data]);
-  const rx = useMemo(() => toSeriesPoints(data?.rx ?? [], bpsToMbPerS), [data]);
-  const tx = useMemo(() => toSeriesPoints(data?.tx ?? [], bpsToMbPerS), [data]);
+  // Unité choisie selon le débit : en Mo/s, un faible trafic resterait à « 0,00 ».
+  const peak = Math.max(0, ...[...(data?.rx ?? []), ...(data?.tx ?? [])].map((p) => p.avg));
+  const netUnit = peak >= 1048576 ? 'Mo/s' : 'Ko/s';
+  const toNetUnit = (bps: number) => Math.max(0, bps) / (netUnit === 'Mo/s' ? 1048576 : 1024);
+  const rx = useMemo(() => toSeriesPoints(data?.rx ?? [], toNetUnit), [data, netUnit]);
+  const tx = useMemo(() => toSeriesPoints(data?.tx ?? [], toNetUnit), [data, netUnit]);
 
   return (
     <section aria-label="Historique des métriques" className="flex flex-col gap-gutter-md">
@@ -454,13 +458,13 @@ export function HistoryCharts({ livePoints }: { livePoints: LivePoint[] }) {
           />
           <TimeChart
             title="Réseau"
-            subtitle="Total des interfaces"
+            subtitle="Trafic du serveur avec l'extérieur"
             series={[
-              { label: 'Entrant', colorClass: BLUE, points: rx },
-              { label: 'Sortant', colorClass: ORANGE, points: tx },
+              { label: 'Download', colorClass: BLUE, points: rx },
+              { label: 'Upload', colorClass: ORANGE, points: tx },
             ]}
-            unit="Mo/s"
-            digits={2}
+            unit={netUnit}
+            digits={netUnit === 'Mo/s' ? 2 : 1}
             range={data.range}
             className="lg:col-span-2"
           />

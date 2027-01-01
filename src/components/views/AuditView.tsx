@@ -5,6 +5,7 @@ import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 import { useApiData } from '../../hooks/useApiData';
 import { formatDateTimeFr } from '../../lib/format';
+import { actionLabel } from '../../lib/labels';
 
 export function AuditView() {
   const audit = useApiData(() => api.getAudit(100), []);
@@ -25,6 +26,7 @@ export function AuditView() {
         const q = query.toLowerCase();
         return (
           entry.action.toLowerCase().includes(q) ||
+          actionLabel(entry.action).toLowerCase().includes(q) ||
           (entry.target ?? '').toLowerCase().includes(q) ||
           entry.actor.toLowerCase().includes(q)
         );
@@ -42,7 +44,7 @@ export function AuditView() {
             Traçabilité chronologique des actions d&apos;administration. Consultation seule.
           </>
         }
-        meta={audit.data ? `${total} entrée${total > 1 ? 's' : ''}` : undefined}
+        meta={audit.data ? `${total} entrée${total > 1 ? 's' : ''}${total > entries.length ? ` · ${entries.length} affichées` : ''}` : undefined}
         onRefresh={audit.reload}
         refreshing={audit.loading}
       />
@@ -83,14 +85,15 @@ export function AuditView() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Rechercher une action ou cible..."
+                placeholder="Rechercher une action ou cible…"
+                aria-label="Rechercher dans le journal"
                 className="w-full sm:w-72 pl-8 pr-3 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant font-body text-body-sm focus:border-accent focus:outline-none"
               />
             </div>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="rtable rtable-flush w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
                   <th className="px-gutter-md py-gutter-sm">Horodatage</th>
@@ -116,19 +119,19 @@ export function AuditView() {
                       key={entry.id}
                       className="hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change"
                     >
-                      <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                      <td data-label="Horodatage" className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
                         {formatDateTimeFr(entry.ts)}
                       </td>
-                      <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                      <td data-label="Acteur" className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
                         {entry.actor}
                       </td>
-                      <td className="px-gutter-md py-gutter-sm font-label text-label-sm whitespace-nowrap">
+                      <td data-label="Catégorie" className="px-gutter-md py-gutter-sm font-label text-label-sm whitespace-nowrap">
                         {entry.category}
                       </td>
-                      <td className="px-gutter-md py-gutter-sm">
+                      <td data-label="Action & cible" className="px-gutter-md py-gutter-sm">
                         <div className="flex flex-col">
                           <span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
-                            {entry.action}
+                            {actionLabel(entry.action)}
                           </span>
                           <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant break-all">
                             {entry.target || '—'}
@@ -136,7 +139,7 @@ export function AuditView() {
                           </span>
                         </div>
                       </td>
-                      <td className="px-gutter-md py-gutter-sm whitespace-nowrap">
+                      <td data-label="Résultat" className="px-gutter-md py-gutter-sm whitespace-nowrap">
                         {entry.result === 'success' ? (
                           <span className="inline-flex items-center gap-gutter-xs text-success font-label text-label-sm">
                             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />

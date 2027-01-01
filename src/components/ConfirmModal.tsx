@@ -25,11 +25,20 @@ export function ConfirmModal({
   onClose,
 }: ConfirmModalProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
+      if (e.key !== 'Tab') return;
+      const buttons = panelRef.current?.querySelectorAll<HTMLElement>('button:not([disabled])');
+      if (!buttons?.length) return;
+      const edge = e.shiftKey ? buttons[0] : buttons[buttons.length - 1];
+      if (document.activeElement === edge || !panelRef.current?.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? buttons[buttons.length - 1] : buttons[0]).focus();
+      }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
@@ -55,7 +64,7 @@ export function ConfirmModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline p-gutter-lg flex flex-col gap-gutter-md shadow-xl">
+      <div ref={panelRef} className="w-full max-w-md rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline p-gutter-lg flex flex-col gap-gutter-md shadow-xl">
         <header className="flex items-start justify-between gap-gutter-sm">
           <div className="flex items-center gap-gutter-sm">
             {icon}

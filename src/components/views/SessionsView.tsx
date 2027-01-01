@@ -34,7 +34,7 @@ export function SessionsView() {
         setFeedback({ tone: 'success', message: `Session de ${action.session.username} fermée.` });
       } else {
         const { revoked } = await api.revokeOtherSessions();
-        setFeedback({ tone: 'success', message: `${revoked} session(s) fermée(s).` });
+        setFeedback({ tone: 'success', message: revoked > 1 ? `${revoked} sessions fermées.` : `${revoked} session fermée.` });
       }
     } catch (err: unknown) {
       setFeedback({ tone: 'error', message: errorMessage(err) });
@@ -49,7 +49,7 @@ export function SessionsView() {
       <PageHeader
         title="Sessions actives"
         description="Appareils connectés au tableau de bord. Fermer une session déconnecte l'appareil."
-        meta={sessions.data ? `${list.length} session(s)` : undefined}
+        meta={sessions.data ? `${list.length} session${list.length > 1 ? 's' : ''}` : undefined}
         onRefresh={sessions.reload}
         refreshing={sessions.loading}
       >
@@ -136,7 +136,7 @@ export function SessionsView() {
         }
         consequence={
           pending?.type === 'others'
-            ? `${otherCount} session(s) de votre compte seront déconnectées. Votre session actuelle reste ouverte.`
+            ? `Autres sessions de votre compte à déconnecter : ${otherCount}. Votre session actuelle reste ouverte.`
             : "L'appareil sera déconnecté. Il pourra se reconnecter avec le mot de passe du compte."
         }
         confirmLabel="Fermer"

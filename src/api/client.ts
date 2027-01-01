@@ -369,8 +369,9 @@ export const api = {
   },
 
   // Docker : piles Compose, actions confirmées, journaux.
-  getDockerStacks(): Promise<{ data: DockerStackDto[]; meta: ApiMeta | undefined }> {
-    return requestEnvelope<DockerStackDto[]>('/docker/stacks').then((env) => ({
+  /** `withStats` à false : réponse rapide, sans CPU ni mémoire. */
+  getDockerStacks(withStats = true): Promise<{ data: DockerStackDto[]; meta: ApiMeta | undefined }> {
+    return requestEnvelope<DockerStackDto[]>('/docker/stacks' + (withStats ? '' : '?stats=false')).then((env) => ({
       data: env.data,
       meta: env.meta,
     }));
