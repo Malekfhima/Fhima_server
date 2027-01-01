@@ -49,6 +49,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.integrations import apt  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.db import configure, get_engine, new_session  # noqa: E402
 from app.main import app as fastapi_app  # noqa: E402
@@ -101,6 +102,7 @@ _RESET_MODELS = (
 @pytest.fixture(autouse=True)
 def reset_state():
     """Réinitialise la base et le dossier d'uploads avant chaque test."""
+    apt._cache = None
     db = new_session()
     try:
         for model in _RESET_MODELS:

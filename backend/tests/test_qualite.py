@@ -5,7 +5,7 @@ import time
 from datetime import timedelta
 
 from app.config import get_settings
-from app.integrations import docker_proxy, hostsec
+from app.integrations import apt, docker_proxy, hostsec
 from app.models import MetricSample
 from app.routers.docker import _format_ports
 from app.services import metrics
@@ -94,3 +94,16 @@ def test_sentinel_et_sans_stack_non_mis_a_jour(auth, monkeypatch):
             f"/api/v1/maintenance/stacks/{stack}/update", json={"confirm": True}, headers=auth["headers"]
         )
         assert response.status_code == 404
+
+
+def test_liste_apt_relue_seulement_si_apt_change(monkeypatch):
+    calls: list[int] = []
+    state = [1]
+    monkeypatch.setattr(apt, "_apt_state", lambda: (state[0],))
+    monkeypatch.setattr(apt, "_read_packages", lambda: calls.append(1) or [])
+    apt.list_upgradable()
+    apt.list_upgradable()
+    assert len(calls) == 1
+    state[0] = 2
+    apt.list_upgradable()
+    assert len(calls) == 2
