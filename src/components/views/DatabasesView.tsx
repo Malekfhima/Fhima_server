@@ -107,35 +107,35 @@ function Documents({ selection, onDeleted }: { selection: Selection; onDeleted: 
         <EmptyState message="Aucun document dans cette collection." />
       ) : (
         docs.map((doc) => (
-          <details
-            key={doc.ref}
-            className="rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
-          >
-            <summary className="p-gutter-sm cursor-pointer font-body text-body-md text-light-on-surface dark:text-dark-on-surface break-all">
-              {documentTitle(doc)}
-            </summary>
-            <dl className="p-gutter-sm grid grid-cols-1 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] gap-x-gutter-md gap-y-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
-              {Object.entries(doc.fields).map(([key, value]) => (
-                <div key={key} className="contents">
-                  <dt className={`font-mono text-mono-md break-all ${MUTED}`}>{key}</dt>
-                  <dd className="font-mono text-mono-md whitespace-pre-wrap break-all text-light-on-surface dark:text-dark-on-surface">
-                    {formatValue(value)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <div className="p-gutter-sm flex justify-end">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setPending(doc)}
-                className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded border border-danger/40 text-danger font-label text-label-sm hover:bg-light-error-container dark:hover:bg-dark-error-container disabled:opacity-40"
-              >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Supprimer</span>
-              </button>
-            </div>
-          </details>
+          <div key={doc.ref} className="flex items-start gap-gutter-sm">
+            <details
+              className="flex-1 min-w-0 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
+            >
+              <summary className="p-gutter-sm cursor-pointer font-body text-body-md text-light-on-surface dark:text-dark-on-surface break-all">
+                {documentTitle(doc)}
+              </summary>
+              <dl className="p-gutter-sm grid grid-cols-1 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] gap-x-gutter-md gap-y-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+                {Object.entries(doc.fields).map(([key, value]) => (
+                  <div key={key} className="contents">
+                    <dt className={`font-mono text-mono-md break-all ${MUTED}`}>{key}</dt>
+                    <dd className="font-mono text-mono-md whitespace-pre-wrap break-all text-light-on-surface dark:text-dark-on-surface">
+                      {formatValue(value)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setPending(doc)}
+              aria-label={`Supprimer ${documentTitle(doc)}`}
+              className="shrink-0 inline-flex items-center gap-gutter-xs p-gutter-sm rounded border border-danger/40 text-danger font-label text-label-md hover:bg-light-error-container dark:hover:bg-dark-error-container disabled:opacity-40"
+            >
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Supprimer</span>
+            </button>
+          </div>
         ))
       )}
       <ConfirmModal
