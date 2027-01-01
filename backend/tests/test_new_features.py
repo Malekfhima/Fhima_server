@@ -68,12 +68,14 @@ def test_files_search_and_edit_documented_routes_exist_in_openapi(auth):
 
 
 def test_terminal_button_is_admin_only_and_uses_port_8443():
-    layout = _read("src/components/Layout.tsx")
-    assert "Terminal" in layout
-    assert "https://${window.location.hostname}:8443" in layout
-    assert 'target="_blank"' in layout
-    assert 'rel="noopener noreferrer"' in layout
-    assert "group.title === 'Opérations' && isAdmin" in layout
+    # Le bouton est dans l'écran Commandes (administrateurs), plus dans le menu.
+    view = _read("src/components/views/CommandsView.tsx")
+    assert "<span>Terminal</span>" in view
+    assert "https://${window.location.hostname}:8443" in view
+    assert 'target="_blank"' in view
+    assert 'rel="noopener noreferrer"' in view
+    assert ":8443" not in _read("src/components/Layout.tsx")
+    assert "effectiveRoute === 'commands' && isAdmin" in _read("src/App.tsx")
     # Aucun champ de commande libre dans le backend : seules les commandes
     # prédéfinies (id + paramètres validés) existent.
     schemas = _read("backend/app/schemas/files.py")

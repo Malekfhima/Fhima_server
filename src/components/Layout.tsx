@@ -71,11 +71,6 @@ export function Layout({
 }: LayoutProps) {
   const isAdmin = role === 'admin';
   const roleLabel = isAdmin ? 'Administrateur' : 'Lecture seule';
-  // Terminal ttyd sur le même hôte, port 8443 (HTTPS), nouvel onglet.
-  const terminalUrl =
-    typeof window !== 'undefined'
-      ? `https://${window.location.hostname}:8443`
-      : 'https://localhost:8443';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
@@ -372,19 +367,6 @@ export function Layout({
                   </button>
                 );
               })}
-              {group.title === 'Opérations' && isAdmin && (
-                <a
-                  href={terminalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full flex items-center justify-between gap-gutter-sm px-gutter-sm py-1.5 rounded-md font-label text-[13px] leading-5 transition-colors duration-state-change whitespace-nowrap text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface"
-                >
-                  <span className="flex items-center gap-gutter-sm min-w-0">
-                    <Terminal className="w-4 h-4 shrink-0" aria-hidden={true} />
-                    <span className="truncate">Terminal</span>
-                  </span>
-                </a>
-              )}
             </div>
           ))}
         </nav>

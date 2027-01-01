@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, CheckCircle2, Copy, Play, TriangleAlert } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Play, SquareTerminal, TriangleAlert } from 'lucide-react';
 import { api } from '../../api/client';
 import { CommandCatalogItemDto, CommandParamDto, CommandRunDto } from '../../api/types';
 import { FeedbackState, RouteId } from '../../types/sentinel';
@@ -170,7 +170,18 @@ export function CommandsView({ onNavigate }: CommandsViewProps) {
           </>
         }
         meta={catalog.data ? `${commands.length} commandes` : undefined}
-      />
+      >
+        {/* Terminal ttyd sur le même hôte, port 8443 (HTTPS), nouvel onglet. */}
+        <a
+          href={`https://${window.location.hostname}:8443`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change whitespace-nowrap"
+        >
+          <SquareTerminal className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Terminal</span>
+        </a>
+      </PageHeader>
 
       <FeedbackBanner feedback={feedback} onClose={() => setFeedback(null)} />
 

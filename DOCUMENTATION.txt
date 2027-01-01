@@ -51,7 +51,7 @@ prédéfinies, alertes et notifications, journal d'audit.
   suppression confirmée. Aperçu et édition des fichiers texte de moins de
   1 Mo avec détection de modification concurrente (SHA-256). « .. », liens
   symboliques et sorties de racine sont refusés.
-- Terminal : bouton « Terminal » visible par les administrateurs uniquement.
+- Terminal : bouton « Terminal » en haut de l'écran Commandes (administrateurs).
   Il ouvre https://<même hôte>:8443 dans un nouvel onglet (service
   sentinel-terminal, installé par backend/deploy/install-terminal.sh). Aucun champ de commande libre dans le backend.
 - Sauvegardes : source /home/fhima. Destination restic à compléter dans
