@@ -2,6 +2,8 @@ import {
   Activity,
   AlertTriangle,
   Archive,
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
   DownloadCloud,
   Globe,
@@ -187,6 +189,10 @@ export function OverviewView({
     (p) => p.used_pct !== null && p.used_pct >= diskThreshold
   ).length;
 
+  const { rx_bps: rxBps, tx_bps: txBps } = snapshot.network;
+  const peakRx = Math.max(rxBps, ...points.map((p) => p.rx_bps));
+  const peakTx = Math.max(txBps, ...points.map((p) => p.tx_bps));
+
   const lastBackup = summary.lastBackup;
   const updates = summary.updates;
   const sites = summary.sites;
@@ -248,6 +254,27 @@ export function OverviewView({
           </ul>
         </section>
       )}
+
+      {/* Débit réseau du serveur en direct */}
+      <section
+        aria-label="Débit réseau"
+        className="grid grid-cols-2 gap-gutter-sm lg:gap-gutter-md items-stretch"
+      >
+        <Card
+          title="Download"
+          value={`${formatBytesFr(rxBps)}/s`}
+          sub={`Reçu par le serveur · pic récent ${formatBytesFr(peakRx)}/s`}
+          tone="success"
+          icon={<ArrowDown className="w-4 h-4" aria-hidden="true" />}
+        />
+        <Card
+          title="Upload"
+          value={`${formatBytesFr(txBps)}/s`}
+          sub={`Envoyé par le serveur · pic récent ${formatBytesFr(peakTx)}/s`}
+          tone="success"
+          icon={<ArrowUp className="w-4 h-4 text-accent" aria-hidden="true" />}
+        />
+      </section>
 
       {/* 5 cartes métriques en direct */}
       <section

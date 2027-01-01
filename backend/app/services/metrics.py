@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -57,12 +58,27 @@ def _temperature(sensors: dict) -> tuple[float | None, float | None]:
     return cpu_c, nvme_c
 
 
+def _is_physical(iface: str) -> bool:
+    return os.path.exists(f"/sys/class/net/{iface}/device")
+
+
+def _network_totals() -> tuple[int, int]:
+    """Octets reçus et envoyés par les cartes réseau physiques.
+
+    lo, les ponts Docker et tailscale0 sont exclus : leur trafic est interne au
+    serveur ou passe déjà par la carte physique (il serait compté deux fois).
+    """
+    counters = psutil.net_io_counters(pernic=True)
+    selected = [c for name, c in counters.items() if _is_physical(name)]
+    if not selected:  # machine virtuelle sans carte visible
+        selected = [c for name, c in counters.items() if name != "lo"]
+    return sum(c.bytes_recv for c in selected), sum(c.bytes_sent for c in selected)
+
+
 def _network_rates() -> tuple[float, float]:
     try:
-        counters = psutil.net_io_counters()
+        received, sent = _network_totals()
     except Exception:
-        return 0.0, 0.0
-    if counters is None:
         return 0.0, 0.0
     now = time.monotonic()
     with _net_lock:
@@ -74,11 +90,9 @@ def _network_rates() -> tuple[float, float]:
         rx_bps = tx_bps = 0.0
         if previous_ts is not None:
             elapsed = now - previous_ts
-            rx_bps = max(0.0, (counters.bytes_recv - previous_rx) / elapsed)
-            tx_bps = max(0.0, (counters.bytes_sent - previous_tx) / elapsed)
-        _net_state.update(
-            ts=now, rx=counters.bytes_recv, tx=counters.bytes_sent, rates=(rx_bps, tx_bps)
-        )
+            rx_bps = max(0.0, (received - previous_rx) / elapsed)
+            tx_bps = max(0.0, (sent - previous_tx) / elapsed)
+        _net_state.update(ts=now, rx=received, tx=sent, rates=(rx_bps, tx_bps))
     return rx_bps, tx_bps
 
 

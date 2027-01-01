@@ -65,9 +65,12 @@ def test_scripts_cron_daily_ne_sont_pas_lus_comme_des_crontabs(tmp_path, monkeyp
 def test_lectures_rapprochees_reutilisent_les_debits(monkeypatch):
     clock = {"now": 100.0}
     counters = SimpleNamespace(bytes_recv=0, bytes_sent=0)
+    # Le trafic interne (lo) ne doit pas être compté.
+    loopback = SimpleNamespace(bytes_recv=10**9, bytes_sent=10**9)
     cpu = iter([10.0, 40.0])
     monkeypatch.setattr(metrics_module.time, "monotonic", lambda: clock["now"])
-    monkeypatch.setattr(metrics_module.psutil, "net_io_counters", lambda: counters)
+    monkeypatch.setattr(metrics_module.psutil, "net_io_counters", lambda pernic: {"eth0": counters, "lo": loopback})
+    monkeypatch.setattr(metrics_module, "_is_physical", lambda name: name == "eth0")
     monkeypatch.setattr(metrics_module.psutil, "cpu_percent", lambda interval=None: next(cpu))
     monkeypatch.setattr(
         metrics_module, "_net_state", {"ts": None, "rx": 0, "tx": 0, "rates": (0.0, 0.0)}
@@ -77,6 +80,7 @@ def test_lectures_rapprochees_reutilisent_les_debits(monkeypatch):
     assert metrics_module._network_rates() == (0.0, 0.0)
     assert metrics_module._cpu_percent() == 10.0
     clock["now"], counters.bytes_recv = 105.0, 5000
+    loopback.bytes_recv += 10**9
     assert metrics_module._network_rates() == (1000.0, 0.0)
     assert metrics_module._cpu_percent() == 40.0
     # Un second client 10 ms plus tard ne fausse ni le CPU ni le débit.
