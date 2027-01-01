@@ -15,6 +15,11 @@ from app.security.audit import write_audit
 router = APIRouter(prefix="/docker", tags=["docker"], dependencies=[Depends(require_auth)])
 
 
+# Nom affiché pour les conteneurs lancés hors Compose ; à mettre dans
+# ALLOWED_STACKS pour autoriser leurs actions.
+NO_STACK = "sans-stack"
+
+
 def _allowed_stacks() -> list[str]:
     return get_settings().allowed_stacks_list
 
@@ -84,7 +89,7 @@ def list_stacks() -> dict:
     groups: dict[str, list[dict]] = {}
     for container in containers:
         cid = str(container.get("Id", ""))
-        stack = _stack_of(container) or "sans-stack"
+        stack = _stack_of(container) or NO_STACK
         short_id = cid[:12]
         try:
             stats = docker_proxy.container_stats(short_id)
@@ -135,10 +140,10 @@ def container_action(
             raise AppError(404, "NOT_FOUND", "Action inconnue.")
         ref = docker_proxy.validate_container_ref(ref)
         container = _find_container(ref)
-        stack = _stack_of(container)
+        stack = _stack_of(container) or NO_STACK
         name = _container_name(container)
 
-        if not stack or stack not in _allowed_stacks():
+        if stack not in _allowed_stacks():
             raise AppError(403, "FORBIDDEN", "Stack non autorisée pour cette action.")
 
         if action == "stop" and (payload is None or not payload.confirm):

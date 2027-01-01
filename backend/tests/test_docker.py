@@ -124,6 +124,20 @@ def test_non_whitelisted_stack_or_no_stack_forbidden(auth, fake_docker, db):
     assert len(errors) == 2
 
 
+def test_no_stack_allowed_when_listed(auth, fake_docker, monkeypatch):
+    _containers, calls, _ = fake_docker
+    client = auth["client"]
+    headers = auth["headers"]
+    monkeypatch.setattr(get_settings(), "allowed_stacks", "immich,sans-stack")
+
+    stacks = {s["name"]: s for s in client.get("/api/v1/docker/stacks").json()["data"]}
+    assert stacks["sans-stack"]["allowed"] is True
+    response = client.post("/api/v1/docker/containers/manual-nginx/restart", headers=headers)
+    assert response.status_code == 200, response.text
+    assert calls == [(PLAIN_ID, "restart")]
+    assert client.post("/api/v1/docker/containers/secret-db/restart", headers=headers).status_code == 403
+
+
 def test_unknown_container_and_invalid_actions(auth, fake_docker):
     client = auth["client"]
     headers = auth["headers"]
