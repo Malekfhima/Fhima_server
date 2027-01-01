@@ -375,7 +375,7 @@ export const api = {
       meta: env.meta,
     }));
   },
-  // Bases MongoDB : consultation seule.
+  // Bases MongoDB : lecture et suppression confirmée d'un document.
   getDatabases(): Promise<DatabaseSourceDto[]> {
     return requestData<DatabaseSourceDto[]>('/databases');
   },
@@ -390,6 +390,18 @@ export const api = {
     return requestEnvelope<DatabaseDocument[]>(`/databases/${path}?limit=${limit}&offset=${offset}`).then(
       (env) => ({ data: env.data, meta: env.meta })
     );
+  },
+  deleteDatabaseDocument(
+    container: string,
+    database: string,
+    collection: string,
+    ref: string
+  ): Promise<{ deleted: number }> {
+    const path = [container, database, collection].map(encodeURIComponent).join('/');
+    return requestData<{ deleted: number }>(`/databases/${path}`, {
+      method: 'DELETE',
+      body: { ref, confirm: true },
+    });
   },
   dockerContainerAction(
     ref: string,

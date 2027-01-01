@@ -28,6 +28,10 @@ class ConfirmRequest(BaseModel):
     confirm: bool = False
 
 
+class DocumentDeleteRequest(ConfirmRequest):
+    ref: str = Field(min_length=1, max_length=1024)
+
+
 class PruneRequest(BaseModel):
     scope: str = Field(default="all", pattern="^(images|cache|all)$")
     confirm: bool = False

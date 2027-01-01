@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Database } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Database, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { DatabaseDocument } from '../../api/types';
-import { useApiData } from '../../hooks/useApiData';
+import { errorMessage, useApiData } from '../../hooks/useApiData';
+import { FeedbackState } from '../../types/sentinel';
+import { ConfirmModal } from '../ConfirmModal';
+import { FeedbackBanner } from '../FeedbackBanner';
 import { PageHeader } from '../PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../ResourceState';
 
@@ -21,7 +24,7 @@ interface Selection {
   collection: string;
 }
 
-function documentTitle(doc: DatabaseDocument): string {
+function documentTitle({ fields: doc }: DatabaseDocument): string {
   const field = TITLE_FIELDS.find((key) => typeof doc[key] === 'string' && doc[key] !== '');
   return field ? String(doc[field]) : String(doc._id ?? 'Document');
 }
@@ -33,15 +36,35 @@ function formatValue(value: unknown): string {
   return String(value);
 }
 
-function Documents({ selection }: { selection: Selection }) {
+function Documents({ selection, onDeleted }: { selection: Selection; onDeleted: () => void }) {
   const { container, database, collection } = selection;
   const [offset, setOffset] = useState(0);
   const page = useApiData(
     () => api.getDatabaseDocuments(container, database, collection, PAGE_SIZE, offset),
     [offset]
   );
+  const [pending, setPending] = useState<DatabaseDocument | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
   const docs = page.data?.data ?? [];
   const total = Number(page.data?.meta?.total ?? 0);
+
+  const remove = async (doc: DatabaseDocument) => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await api.deleteDatabaseDocument(container, database, collection, doc.ref);
+      setFeedback({ tone: 'success', message: `« ${documentTitle(doc)} » supprimé.` });
+      onDeleted();
+      // Dernier document de la page : revenir à la précédente.
+      if (docs.length === 1 && offset > 0) setOffset(Math.max(0, offset - PAGE_SIZE));
+      else page.reload();
+    } catch (err: unknown) {
+      setFeedback({ tone: 'error', message: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <section className={`${PANEL} flex flex-col gap-gutter-sm min-w-0`}>
@@ -75,6 +98,7 @@ function Documents({ selection }: { selection: Selection }) {
           </div>
         )}
       </div>
+      <FeedbackBanner feedback={feedback} onClose={() => setFeedback(null)} />
       {page.loading ? (
         <LoadingState label="Chargement des documents…" />
       ) : page.error ? (
@@ -82,16 +106,16 @@ function Documents({ selection }: { selection: Selection }) {
       ) : docs.length === 0 ? (
         <EmptyState message="Aucun document dans cette collection." />
       ) : (
-        docs.map((doc, index) => (
+        docs.map((doc) => (
           <details
-            key={`${offset}-${index}`}
+            key={doc.ref}
             className="rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
           >
             <summary className="p-gutter-sm cursor-pointer font-body text-body-md text-light-on-surface dark:text-dark-on-surface break-all">
               {documentTitle(doc)}
             </summary>
             <dl className="p-gutter-sm grid grid-cols-1 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] gap-x-gutter-md gap-y-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
-              {Object.entries(doc).map(([key, value]) => (
+              {Object.entries(doc.fields).map(([key, value]) => (
                 <div key={key} className="contents">
                   <dt className={`font-mono text-mono-md break-all ${MUTED}`}>{key}</dt>
                   <dd className="font-mono text-mono-md whitespace-pre-wrap break-all text-light-on-surface dark:text-dark-on-surface">
@@ -100,9 +124,35 @@ function Documents({ selection }: { selection: Selection }) {
                 </div>
               ))}
             </dl>
+            <div className="p-gutter-sm flex justify-end">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPending(doc)}
+                className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded border border-danger/40 text-danger font-label text-label-sm hover:bg-light-error-container dark:hover:bg-dark-error-container disabled:opacity-40"
+              >
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Supprimer</span>
+              </button>
+            </div>
           </details>
         ))
       )}
+      <ConfirmModal
+        open={pending !== null}
+        icon={<Trash2 className="w-5 h-5 text-danger shrink-0" aria-hidden="true" />}
+        title="Supprimer ce document ?"
+        target={pending ? `${database} / ${collection} · ${documentTitle(pending)}` : ''}
+        consequence="Suppression définitive dans la base de l'application. Les données liées dans d'autres collections ne sont pas supprimées."
+        confirmLabel="Supprimer"
+        tone="danger"
+        onConfirm={() => {
+          const doc = pending;
+          setPending(null);
+          if (doc) void remove(doc);
+        }}
+        onClose={() => setPending(null)}
+      />
     </section>
   );
 }
@@ -117,7 +167,7 @@ export function DatabasesView() {
     <>
       <PageHeader
         title="Bases de données"
-        description="Consultation seule. Les mots de passe et jetons sont masqués."
+        description="Lecture et suppression de documents. Les mots de passe et jetons sont masqués."
         onRefresh={() => {
           sources.reload();
           setRefreshKey((n) => n + 1);
@@ -129,7 +179,7 @@ export function DatabasesView() {
       ) : sources.error ? (
         <ErrorState message={sources.error} onRetry={sources.reload} />
       ) : list.length === 0 ? (
-        <EmptyState message="Aucune base configurée (variable MONGO_CONTAINERS)." />
+        <EmptyState message="Aucune base MongoDB trouvée (variable MONGO_CONTAINERS)." />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[18rem_minmax(0,1fr)] gap-gutter-md items-start">
           <nav aria-label="Collections" className={`${PANEL} flex flex-col gap-gutter-md`}>
@@ -181,6 +231,7 @@ export function DatabasesView() {
             <Documents
               key={`${selected.container}/${selected.database}/${selected.collection}/${refreshKey}`}
               selection={selected}
+              onDeleted={sources.reload}
             />
           ) : (
             <EmptyState message="Choisissez une collection pour afficher son contenu." />

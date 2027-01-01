@@ -417,4 +417,8 @@ export interface DatabaseSourceDto {
   databases: { name: string; collections: { name: string; count: number }[] }[];
 }
 
-export type DatabaseDocument = Record<string, unknown>;
+export interface DatabaseDocument {
+  /** Identifiant typé, à renvoyer tel quel pour supprimer. */
+  ref: string;
+  fields: Record<string, unknown>;
+}

@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     allowed_partitions: str = "/,/var/lib/docker,/mnt/nas-data"
     monitored_sites: str = ""
     backup_repos: str = ""
-    # Conteneurs MongoDB consultables (lecture seule)
+    # Conteneurs MongoDB gérables (CSV), ou « auto » pour tous ceux du serveur
     mongo_containers: str = ""
 
     # Surveillance externe
