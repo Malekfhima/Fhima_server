@@ -4,6 +4,7 @@ import { RouteId } from '../types/sentinel';
 const ROUTES: readonly RouteId[] = [
   'overview',
   'docker',
+  'databases',
   'services',
   'disks',
   'sites',

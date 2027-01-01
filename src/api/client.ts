@@ -14,6 +14,8 @@ import {
   BackupRunDto,
   CommandCatalogItemDto,
   CommandRunDto,
+  DatabaseDocument,
+  DatabaseSourceDto,
   DisksDto,
   DockerContainerAction,
   DockerStackDto,
@@ -372,6 +374,22 @@ export const api = {
       data: env.data,
       meta: env.meta,
     }));
+  },
+  // Bases MongoDB : consultation seule.
+  getDatabases(): Promise<DatabaseSourceDto[]> {
+    return requestData<DatabaseSourceDto[]>('/databases');
+  },
+  getDatabaseDocuments(
+    container: string,
+    database: string,
+    collection: string,
+    limit: number,
+    offset: number
+  ): Promise<{ data: DatabaseDocument[]; meta: ApiMeta | undefined }> {
+    const path = [container, database, collection].map(encodeURIComponent).join('/');
+    return requestEnvelope<DatabaseDocument[]>(`/databases/${path}?limit=${limit}&offset=${offset}`).then(
+      (env) => ({ data: env.data, meta: env.meta })
+    );
   },
   dockerContainerAction(
     ref: string,

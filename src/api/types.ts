@@ -410,3 +410,11 @@ export interface ApiEnvelope<T> {
   data: T;
   meta?: ApiMeta;
 }
+
+export interface DatabaseSourceDto {
+  container: string;
+  error: string | null;
+  databases: { name: string; collections: { name: string; count: number }[] }[];
+}
+
+export type DatabaseDocument = Record<string, unknown>;

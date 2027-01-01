@@ -1,6 +1,7 @@
 export type RouteId =
   | 'overview'
   | 'docker'
+  | 'databases'
   | 'services'
   | 'disks'
   | 'sites'

@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     allowed_partitions: str = "/,/var/lib/docker,/mnt/nas-data"
     monitored_sites: str = ""
     backup_repos: str = ""
+    # Conteneurs MongoDB consultables (lecture seule)
+    mongo_containers: str = ""
 
     # Surveillance externe
     heartbeat_url: str = ""
@@ -81,6 +83,10 @@ class Settings(BaseSettings):
     @property
     def backup_repos_list(self) -> list[str]:
         return self.csv(self.backup_repos)
+
+    @property
+    def mongo_containers_list(self) -> list[str]:
+        return self.csv(self.mongo_containers)
 
 
 @lru_cache

@@ -11,6 +11,7 @@ import { AlertsView } from './components/views/AlertsView';
 import { AuditView } from './components/views/AuditView';
 import { BackupsView } from './components/views/BackupsView';
 import { CommandsView } from './components/views/CommandsView';
+import { DatabasesView } from './components/views/DatabasesView';
 import { DisksView } from './components/views/DisksView';
 import { DockerView } from './components/views/DockerView';
 import { FilesView } from './components/views/FilesView';
@@ -29,7 +30,7 @@ import { RouteId } from './types/sentinel';
 const THEME_KEY = 'sentinel-theme-v1';
 
 // Écrans réservés aux administrateurs. Le backend applique aussi ce contrôle.
-const ADMIN_ROUTES: RouteId[] = ['files', 'commands', 'audit', 'users', 'sessions'];
+const ADMIN_ROUTES: RouteId[] = ['databases', 'files', 'commands', 'audit', 'users', 'sessions'];
 
 function loadDarkMode(): boolean {
   try {
@@ -173,6 +174,7 @@ export default function App() {
             />
           )}
           {effectiveRoute === 'docker' && <DockerView isAdmin={!!isAdmin} />}
+          {effectiveRoute === 'databases' && isAdmin && <DatabasesView />}
           {effectiveRoute === 'services' && <ServicesView isAdmin={!!isAdmin} />}
           {effectiveRoute === 'disks' && <DisksView />}
           {effectiveRoute === 'sites' && <SitesView />}
