@@ -21,7 +21,7 @@ def status_dir() -> Path:
     return Path(os.environ.get("SENTINEL_BACKUP_STATUS_DIR", "/var/lib/sentinel/backups"))
 
 
-def _marker_time(repo: str, suffix: str) -> datetime | None:
+def marker_time(repo: str, suffix: str) -> datetime | None:
     """Lit un marqueur écrit par les scripts root (horodatage Unix en UTC)."""
     if not REPO_NAME_RE.match(repo or ""):
         return None
@@ -56,7 +56,7 @@ def _db_last_success(db: DbSession, repo: str) -> datetime | None:
 def repo_last_success(db: DbSession, repo: str) -> datetime | None:
     """Dernière réussite connue : base (lancement manuel) ou marqueur du timer."""
     from_db = _db_last_success(db, repo)
-    from_marker = _marker_time(repo, "last-success")
+    from_marker = marker_time(repo, "last-success")
     candidates = [value for value in (from_db, from_marker) if value is not None]
     if not candidates:
         return None

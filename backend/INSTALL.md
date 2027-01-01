@@ -107,36 +107,17 @@ Adapter `/etc/sudoers.d/sentinel` aux stacks autorisées (`ALLOWED_STACKS`) et a
 dépôts de sauvegarde (`BACKUP_REPOS`) : une ligne exacte par argument, aucun joker.
 Chaque stack est lue dans `/opt/sentinel/stacks/<nom>/docker-compose.yml` ; à défaut, le fichier Compose avec lequel elle a été démarrée est utilisé.
 
-Configurer les sauvegardes restic (source `/home/fhima`) :
+Configurer les sauvegardes restic (`/home/fhima` et la base MongoDB d'EduHub) :
 
 ```bash
-# Mot de passe restic : fichier root 0600, jamais dans le code ni dans git.
-install -o root -g root -m 0600 /dev/null /etc/sentinel/restic-password
-head -c 32 /dev/urandom | base64 > /etc/sentinel/restic-password
-chown root:root /etc/sentinel/restic-password
-chmod 0600 /etc/sentinel/restic-password
-
-# Configuration du dépôt. Copier le modèle et remplacer RESTIC_REPOSITORY
-# par la destination réelle (À COMPLÉTER).
-install -o root -g root -m 0600 \
-  /opt/sentinel/backend/deploy/backup.d/fhima.conf.example \
-  /etc/sentinel/backup.d/fhima.conf
-# Contenu à adapter :
-#   RESTIC_REPOSITORY="<DESTINATION_RESTIC>"   # ex. /srv/backups/restic-fhima
-#   RESTIC_PASSWORD_FILE="/etc/sentinel/restic-password"
-#   BACKUP_PATHS=(/home/fhima)
-#   RESTORE_WITNESS="/home/fhima/sentinel-witness.txt"
-
-# Fichier témoin du test de restauration :
-printf 'temoin sentinel %s\n' "$(date -u +%FT%TZ)" > /home/fhima/sentinel-witness.txt
-chown dashboard:dashboard /home/fhima/sentinel-witness.txt
-
-# Initialiser le dépôt restic une seule fois (root) :
-RESTIC_PASSWORD_FILE=/etc/sentinel/restic-password \
-  RESTIC_REPOSITORY="<DESTINATION_RESTIC>" restic init
-
-# Règle sudoers exacte pour le dépôt fhima (backup-run.sh et backup-restore-test.sh).
+sudo bash backend/deploy/install-backup.sh
 ```
+
+Le script crée `/etc/sentinel/backup.d/fhima.conf`, le mot de passe
+(`/etc/sentinel/restic-password`, root 0600) et le dépôt, lance une première sauvegarde,
+teste sa restauration, puis active le timer quotidien. Garder une copie du mot de passe
+hors du serveur. Le dépôt par défaut (`/srv/backups/restic-fhima`) est sur le même disque :
+pour survivre à une panne, mettre une autre destination dans `RESTIC_REPOSITORY`.
 
 Rétention : 7 jours, 4 semaines, 6 mois (`restic forget --prune`).
 Lancement manuel depuis l'écran Sauvegardes (bouton « Lancer une sauvegarde »)

@@ -28,6 +28,9 @@ fi
 #   RESTIC_REPOSITORY="<destination restic>"
 #   RESTIC_PASSWORD_FILE="/etc/sentinel/restic-password"
 #   BACKUP_PATHS=(/home/fhima)
+#   MONGO_CONTAINERS=(eduhub-mongo)   # facultatif : bases exportées avant la sauvegarde
+#   MONGO_DUMP_DIR="/var/backups/sentinel"
+MONGO_CONTAINERS=()
 # shellcheck disable=SC1090
 source "$CONF_FILE"
 
@@ -51,6 +54,22 @@ if [[ ${#BACKUP_PATHS[@]} -eq 0 ]]; then
 fi
 
 export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE
+
+# Une base MongoDB vit dans un volume Docker, hors de BACKUP_PATHS, et copier ses
+# fichiers en marche donnerait une copie incohérente : l'exporter avec mongodump.
+if [[ ${#MONGO_CONTAINERS[@]} -gt 0 ]]; then
+  DUMP_DIR="${MONGO_DUMP_DIR:-/var/backups/sentinel}"
+  install -d -m 0700 "$DUMP_DIR"
+  trap 'rm -f -- "$DUMP_DIR"/*.archive' EXIT
+  for container in "${MONGO_CONTAINERS[@]}"; do
+    if ! docker exec "$container" mongodump --quiet --archive > "$DUMP_DIR/$container.archive" \
+      || [[ ! -s "$DUMP_DIR/$container.archive" ]]; then
+      echo "export MongoDB impossible : $container" >&2
+      exit 74
+    fi
+  done
+  BACKUP_PATHS+=("$DUMP_DIR")
+fi
 
 restic backup --tag sentinel "${BACKUP_PATHS[@]}"
 restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune

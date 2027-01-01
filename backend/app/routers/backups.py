@@ -174,4 +174,35 @@ def list_runs(
         }
         for row in rows
     ]
+    # Le timer nocturne n'écrit pas en base, seulement un marqueur : montrer sa dernière réussite,
+    # sinon un ancien échec resterait affiché comme « dernière sauvegarde ».
+    for index, repo in enumerate(get_settings().backup_repos_list, start=1):
+        marker = backups_service.marker_time(repo, "last-success")
+        last = db.scalar(
+            select(BackupRun)
+            .where(BackupRun.target == repo, BackupRun.status.in_(("success", "running")))
+            .order_by(BackupRun.ts.desc())
+            .limit(1)
+        )
+        # Un lancement manuel écrit aussi le marqueur, à la fin de la sauvegarde.
+        if marker is None or (
+            last is not None
+            and (last.status == "running" or marker <= last.ts + timedelta(seconds=(last.duration_s or 0) + 60))
+        ):
+            continue
+        data.append(
+            {
+                "id": -index,
+                "date": iso(marker),
+                "target": repo,
+                "status": "success",
+                "status_label": _RUN_LABELS.get("success", "success"),
+                "size_bytes": None,
+                "size_label": "—",
+                "duration_s": None,
+                "duration": "—",
+                "message": "Sauvegarde automatique",
+            }
+        )
+    data = sorted(data, key=lambda run: run["date"], reverse=True)[:limit]
     return {"data": data, "meta": {"count": len(data)}}

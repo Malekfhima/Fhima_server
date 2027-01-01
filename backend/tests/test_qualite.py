@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 import time
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 from app.config import get_settings
 from app.integrations import apt, docker_proxy, hostsec
-from app.models import MetricSample
+from app.models import BackupRun, MetricSample
 from app.routers.docker import _format_ports
 from app.services import metrics
 from app.utils import human_duration, human_size, utcnow
@@ -107,3 +107,23 @@ def test_liste_apt_relue_seulement_si_apt_change(monkeypatch):
     state[0] = 2
     apt.list_upgradable()
     assert len(calls) == 2
+
+
+def test_sauvegarde_nocturne_visible_dans_l_historique(auth, db, monkeypatch, tmp_path):
+    monkeypatch.setenv("SENTINEL_BACKUP_STATUS_DIR", str(tmp_path))
+    monkeypatch.setattr(get_settings(), "backup_repos", "fhima")
+    now = utcnow().replace(microsecond=0)
+
+    def _runs(url="/api/v1/backups/runs?limit=1"):
+        return [(r["status"], r["message"]) for r in auth["client"].get(url).json()["data"]]
+
+    db.add(BackupRun(target="fhima", status="failed", message="ancien échec", ts=now - timedelta(days=1)))
+    db.commit()
+    assert _runs() == [("failed", "ancien échec")]
+    epoch = now.replace(tzinfo=timezone.utc).timestamp()
+    (tmp_path / "fhima.last-success").write_text(str(int(epoch)))
+    assert _runs() == [("success", "Sauvegarde automatique")]
+    # Lancement manuel : le marqueur écrit à la fin ne crée pas une seconde ligne.
+    db.add(BackupRun(target="fhima", status="success", message="manuel", duration_s=30, ts=now - timedelta(seconds=30)))
+    db.commit()
+    assert _runs("/api/v1/backups/runs") == [("success", "manuel"), ("failed", "ancien échec")]

@@ -1,6 +1,6 @@
 # /etc/sentinel/backup.d/fhima.conf — root:root 0600
 # Copier puis adapter. Ne jamais committer ce fichier.
-# Destination restic : À COMPLÉTER (exemple local ci-dessous à remplacer).
+# Destination locale : protège d'une erreur ou d'une suppression, pas d'une panne du disque.
 
 # Dépôt restic (chemin local, s3:..., b2:..., sftp:..., etc.)
 RESTIC_REPOSITORY="/srv/backups/restic-fhima"
@@ -11,5 +11,8 @@ RESTIC_PASSWORD_FILE="/etc/sentinel/restic-password"
 # Source sauvegardée : le dossier personnel /home/fhima.
 BACKUP_PATHS=(/home/fhima)
 
+# Bases MongoDB (conteneurs Docker) exportées et ajoutées à chaque sauvegarde.
+MONGO_CONTAINERS=(eduhub-mongo)
+
 # Fichier témoin restauré par backup-restore-test.sh dans un dossier temporaire.
-RESTORE_WITNESS="/home/fhima/sentinel-witness.txt"
+RESTORE_WITNESS="/var/backups/sentinel/eduhub-mongo.archive"
